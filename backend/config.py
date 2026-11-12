@@ -1,0 +1,19 @@
+# -*- coding: utf-8 -*-
+"""
+Cấu hình máy chủ và đường dẫn dự án BMFM
+"""
+import os
+import sys
+
+# Đảm bảo in tiếng Việt trên console Windows không bị lỗi bảng mã cp1252
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+        sys.stderr.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+
+PORT = 8000
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB_FILE = os.path.join(BASE_DIR, "database.db")
+STATIC_DIR = os.path.join(BASE_DIR, "public")
