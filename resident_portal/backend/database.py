@@ -50,6 +50,35 @@ def initialize(database_path, *, demo=False):
                     ngay_dang_ky TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_phuong_tien_ma_ho ON PHUONG_TIEN(ma_ho);
+                CREATE TABLE IF NOT EXISTS KHOAN_THU (
+                    ma_kt INTEGER PRIMARY KEY,
+                    ten_khoan_thu TEXT NOT NULL,
+                    loai TEXT NOT NULL CHECK (loai IN ('BAT_BUOC', 'THU_HO', 'TU_NGUYEN')),
+                    cach_tinh TEXT NOT NULL,
+                    don_gia INTEGER NOT NULL DEFAULT 0 CHECK (don_gia >= 0),
+                    kich_hoat INTEGER NOT NULL DEFAULT 1
+                );
+                CREATE TABLE IF NOT EXISTS DOT_THU (
+                    ma_dot INTEGER PRIMARY KEY,
+                    ten_dot TEXT NOT NULL,
+                    thang_nam TEXT NOT NULL UNIQUE,
+                    ngay_bat_dau TEXT NOT NULL,
+                    han_nop TEXT NOT NULL,
+                    trang_thai TEXT NOT NULL DEFAULT 'DANG_THU' CHECK (trang_thai IN ('DANG_THU', 'DA_KHOA')),
+                    du_lieu_mau INTEGER NOT NULL DEFAULT 0 CHECK (du_lieu_mau IN (0, 1))
+                );
+                CREATE TABLE IF NOT EXISTS CHI_TIET_THU (
+                    ma_ct INTEGER PRIMARY KEY,
+                    ma_dot INTEGER NOT NULL REFERENCES DOT_THU(ma_dot),
+                    ma_ho INTEGER NOT NULL REFERENCES HO_KHAU(ma_ho),
+                    ma_kt INTEGER NOT NULL REFERENCES KHOAN_THU(ma_kt),
+                    so_tien_phai_nop INTEGER NOT NULL CHECK (so_tien_phai_nop >= 0),
+                    so_tien_da_nop INTEGER NOT NULL DEFAULT 0
+                        CHECK (so_tien_da_nop >= 0 AND so_tien_da_nop <= so_tien_phai_nop),
+                    ghi_chu TEXT,
+                    UNIQUE(ma_dot, ma_ho, ma_kt)
+                );
+                CREATE INDEX IF NOT EXISTS idx_chi_tiet_thu_ho_dot ON CHI_TIET_THU(ma_ho, ma_dot);
                 CREATE TABLE IF NOT EXISTS NGUOI_DUNG (
                     ma_tk INTEGER PRIMARY KEY,
                     ten_dang_nhap TEXT NOT NULL UNIQUE,
@@ -106,5 +135,46 @@ def initialize(database_path, *, demo=False):
                     WHERE n.ma_ho = h.ma_ho AND n.quan_he_chu_ho = 'Chủ hộ'
                 )
             """)
+            if demo:
+                seed_billing_demo(conn)
     finally:
         conn.close()
+
+
+def seed_billing_demo(conn):
+    """Số liệu minh họa cố định, không phải thuật toán lập kỳ hoặc tính phí."""
+    if (conn.execute("SELECT 1 FROM DOT_THU LIMIT 1").fetchone()
+            or conn.execute("SELECT 1 FROM KHOAN_THU LIMIT 1").fetchone()):
+        return
+    apartments = conn.execute("SELECT ma_ho, so_can_ho FROM HO_KHAU WHERE so_can_ho IN ('A1205', 'B0402')").fetchall()
+    if not apartments:
+        return
+    conn.executemany("""
+        INSERT INTO KHOAN_THU (ma_kt, ten_khoan_thu, loai, cach_tinh, don_gia)
+        VALUES (?, ?, ?, ?, ?)
+    """, [
+        (1, "Phí dịch vụ chung cư", "BAT_BUOC", "THEO_DIEN_TICH", 12000),
+        (2, "Phí quản lý vận hành", "BAT_BUOC", "THEO_DIEN_TICH", 7000),
+        (3, "Tiền điện sinh hoạt", "THU_HO", "NHAP_TAY", 0),
+        (4, "Tiền nước sinh hoạt", "THU_HO", "NHAP_TAY", 0),
+        (5, "Quỹ Vì người nghèo", "TU_NGUYEN", "THEO_HO", 50000),
+    ])
+    conn.executemany("""
+        INSERT INTO DOT_THU (ma_dot, ten_dot, thang_nam, ngay_bat_dau, han_nop, du_lieu_mau)
+        VALUES (?, ?, ?, ?, ?, 1)
+    """, [
+        (1, "Thu phí tháng 10/2026", "2026-10", "2026-10-01", "2026-10-25"),
+        (2, "Thu phí tháng 11/2026", "2026-11", "2026-11-01", "2026-11-16"),
+    ])
+    # (Khoản thu, phải nộp, đã nộp kỳ 10); kỳ 11 minh họa chưa nộp.
+    samples = {
+        "A1205": [(1, 1026000, 1026000), (2, 598500, 300000), (3, 650000, 650000), (4, 180000, 0), (5, 50000, 0)],
+        "B0402": [(1, 1140000, 0), (2, 665000, 665000), (3, 720000, 250000), (4, 210000, 210000), (5, 50000, 50000)],
+    }
+    for apartment in apartments:
+        for period_id in (1, 2):
+            conn.executemany("""
+                INSERT INTO CHI_TIET_THU (ma_dot, ma_ho, ma_kt, so_tien_phai_nop, so_tien_da_nop)
+                VALUES (?, ?, ?, ?, ?)
+            """, [(period_id, apartment["ma_ho"], fee_id, due, paid if period_id == 1 else 0)
+                  for fee_id, due, paid in samples[apartment["so_can_ho"]]])

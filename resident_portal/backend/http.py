@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .auth import APIError, AuthService, SESSION_SECONDS
-from .resident import add_member, add_vehicle, list_members, list_vehicles, update_contact
+from .resident import add_member, add_vehicle, list_bills, list_members, list_vehicles, update_contact
 
 COOKIE_NAME = "bmfm_resident_session"
 MAX_BODY_BYTES = 16_384
@@ -152,6 +152,10 @@ class ResidentHandler(BaseHTTPRequestHandler):
             session = self.server.auth.current(token)
             vehicles = list_vehicles(self.server.auth.database_path, session["user"]["ma_tk"])
             self.send_json({"success": True, "data": vehicles})
+        elif method == "GET" and path == "/api/resident/bills":
+            session = self.server.auth.current(token)
+            bills = list_bills(self.server.auth.database_path, session["user"]["ma_tk"])
+            self.send_json({"success": True, "data": bills})
         elif method == "POST" and path == "/api/resident/vehicles":
             body = self.read_body()
             session = self.mutation_session(token)

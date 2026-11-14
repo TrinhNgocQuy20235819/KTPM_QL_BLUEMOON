@@ -63,6 +63,7 @@
             <nav class="sidebar-menu">
                 <div class="menu-category">DÀNH CHO CƯ DÂN</div>
                 <a class="nav-item active" href="#overview" aria-current="page"><span class="icon" aria-hidden="true">📱</span><span>Cổng Cư Dân</span></a>
+                <a class="nav-item" href="#bills-panel"><span class="icon" aria-hidden="true">💳</span><span>Khoản thu & Công nợ</span></a>
                 <a class="nav-item" href="#account"><span class="icon" aria-hidden="true">👤</span><span>Thông tin tài khoản</span></a>
             </nav>
             <div class="sidebar-footer">
@@ -106,6 +107,33 @@
                     <div class="stat-card"><div class="stat-info"><div class="stat-label">Tầng căn hộ</div><div id="apartment-floor" class="stat-value"></div></div><div class="stat-icon" aria-hidden="true">🏢</div></div>
                     <div class="stat-card"><div class="stat-info"><div class="stat-label">Ngày chuyển đến</div><div id="apartment-move-in" class="stat-value"></div></div><div class="stat-icon" aria-hidden="true">📅</div></div>
                 </div>
+                <section id="bills-panel" aria-labelledby="bills-heading" hidden>
+                    <div class="stats-grid">
+                        <div class="stat-card"><div class="stat-info"><div class="stat-label">Tổng phải nộp</div><div id="bills-total-due" class="stat-value">—</div></div><div class="stat-icon" aria-hidden="true">📋</div></div>
+                        <div class="stat-card success"><div class="stat-info"><div class="stat-label">Tổng đã nộp</div><div id="bills-total-paid" class="stat-value">—</div></div><div class="stat-icon" aria-hidden="true">✅</div></div>
+                        <div class="stat-card danger"><div class="stat-info"><div class="stat-label">Tổng còn nợ</div><div id="bills-total-debt" class="stat-value">—</div></div><div class="stat-icon" aria-hidden="true">💳</div></div>
+                    </div>
+                    <div class="panel-card">
+                        <div class="panel-header">
+                            <h2 id="bills-heading" class="panel-title">📋 Khoản Thu & Công Nợ Căn Hộ</h2>
+                            <button id="refresh-bills" class="btn btn-secondary btn-sm" type="button">Làm mới</button>
+                        </div>
+                        <div class="bill-filters">
+                            <div><label class="form-label" for="bill-period">Kỳ thu</label><select id="bill-period" class="form-control" disabled><option value="">Tất cả kỳ thu</option></select></div>
+                            <div><label class="form-label" for="bill-payment-status">Trạng thái thanh toán</label><select id="bill-payment-status" class="form-control" disabled><option value="">Tất cả trạng thái</option><option value="CHUA_NOP">Chưa nộp</option><option value="NOP_THIEU">Nộp thiếu</option><option value="DA_NOP_DU">Đã nộp đủ</option></select></div>
+                            <p class="text-secondary">Các số liệu tổng hợp theo bộ lọc đang chọn.</p>
+                        </div>
+                        <p id="bills-demo" class="notice bills-feedback" hidden>Danh sách đang hiển thị khoản thu minh họa phục vụ demo.</p>
+                        <p id="bills-error" class="notice error bills-feedback" role="alert" hidden></p>
+                        <p id="bills-warning" class="notice error bills-feedback" role="status" hidden></p>
+                        <div class="table-responsive">
+                            <table id="bills-table" class="data-table bills-table">
+                                <thead><tr><th scope="col">STT</th><th scope="col">Khoản thu</th><th scope="col">Phân loại</th><th scope="col">Kỳ thu</th><th scope="col">Hạn nộp</th><th scope="col">Phải nộp</th><th scope="col">Đã nộp</th><th scope="col">Còn nợ</th><th scope="col">Thanh toán</th><th scope="col">Tình trạng hạn</th></tr></thead>
+                                <tbody id="bills-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
                 <div class="info-grid">
                     <section class="panel-card" aria-labelledby="household-heading">
                         <div class="panel-header">

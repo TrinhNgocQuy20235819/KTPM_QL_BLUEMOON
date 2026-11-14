@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description="Cổng cư dân Blue Moon — Python + SQLite")
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--database", type=Path, default=ROOT / "data" / "resident.db")
-    parser.add_argument("--demo", action="store_true", help="Tạo hai tài khoản mẫu nếu CSDL chưa có tài khoản")
+    parser.add_argument("--demo", action="store_true", help="Bổ sung tài khoản và khoản thu minh họa khi chưa có dữ liệu tương ứng")
     args = parser.parse_args()
     initialize(args.database, demo=args.demo)
     with ResidentServer(("127.0.0.1", args.port), args.database, ROOT / "frontend") as server:

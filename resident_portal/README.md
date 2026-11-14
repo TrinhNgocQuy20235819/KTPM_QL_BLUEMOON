@@ -38,7 +38,16 @@ Module FE/BE được xây dựng lại độc lập trong `resident_portal/`. S
 - `GET /api/resident/vehicles` lấy danh sách; `POST /api/resident/vehicles` đăng ký, cần cookie phiên và `X-CSRF-Token`.
 - Khởi động lại server tự thêm bảng `PHUONG_TIEN`, giữ dữ liệu đã có. Phần này chưa sửa/xóa xe và chưa tính lại phí kỳ thu.
 
-Công nợ, thanh toán, biên lai và kiến nghị sẽ được làm ở các bước tiếp theo.
+## Chức năng 05 — Khoản thu, công nợ và hạn nộp
+
+- Xem bảng **Khoản Thu & Công Nợ Căn Hộ**, lọc theo kỳ thu và trạng thái thanh toán.
+- Tổng phải nộp, đã nộp, còn nợ được tính theo các dòng đang lọc; các khoản quá hạn còn nợ có cảnh báo riêng.
+- Hạn nộp xét theo ngày tại Việt Nam: còn 0–3 ngày là sắp đến hạn; sau ngày hạn là quá hạn. Khoản đã nộp đủ luôn hiển thị đã hoàn tất.
+- `GET /api/resident/bills` chỉ trả dữ liệu căn hộ theo phiên, gồm khoản thu và danh sách kỳ thu của hộ đó. Trạng thái thanh toán được suy ra từ số phải nộp/đã nộp.
+- Khởi động lại server tự thêm `KHOAN_THU`, `DOT_THU`, `CHI_TIET_THU`. Chạy `--demo` tạo số liệu tháng 10 và 11/2026 cho A1205/B0402 khi chưa có dữ liệu kỳ thu/khoản thu; các dòng mẫu được đánh dấu rõ trên giao diện và không tạo lại khi khởi động lần sau.
+- Đây là phần chỉ đọc. Lập kỳ, tính phí và cập nhật tiền đã thu thuộc nghiệp vụ kế toán/BQT; đăng ký xe không tự thay đổi các khoản đã lập.
+
+Thanh toán, biên lai và kiến nghị sẽ được làm ở các bước tiếp theo.
 
 ## Chạy trên Windows
 
@@ -58,7 +67,7 @@ Giữ terminal khi sử dụng. Cổng 8001 tách biệt bản demo gốc ở c�
 | A1205 | `cudan_a1205` | `123456` |
 | B0402 | `cudan_b0402` | `123456` |
 
-`--demo` chỉ tạo dữ liệu khi CSDL chưa có tài khoản, không reset khi khởi động lại. Bỏ `--demo` để khởi tạo schema trống. Dữ liệu riêng ở `data/resident.db` được Git bỏ qua, không sử dụng `../database.db`. Tài khoản demo chỉ dành cho chạy local.
+`--demo` tạo tài khoản mẫu khi chưa có tài khoản và bổ sung khoản thu minh họa khi chưa có kỳ thu/khoản thu. Không reset dữ liệu khi khởi động lại. Bỏ `--demo` để khởi tạo schema mà không thêm tài khoản/khoản thu mẫu. Dữ liệu riêng ở `data/resident.db` được Git bỏ qua, không sử dụng `../database.db`. Tài khoản demo chỉ dành cho chạy local.
 
 Đổi cổng hoặc dùng CSDL khác:
 
@@ -78,7 +87,7 @@ resident_portal/
 │   ├── database.py           # Schema và seed riêng, không reset dữ liệu
 │   ├── security.py           # Mật khẩu và token
 │   ├── auth.py               # Nghiệp vụ tài khoản, phiên và căn hộ
-│   ├── resident.py           # Liên hệ căn hộ, thành viên và phương tiện
+│   ├── resident.py           # Căn hộ, thành viên, phương tiện và tra cứu công nợ
 │   └── http.py               # Route HTTP, kiểm tra request, static files
 ├── frontend/
 │   ├── index.html
@@ -105,9 +114,8 @@ Test dùng server ở cổng ngẫu nhiên và SQLite trong thư mục tạm, kh
 
 ## Thứ tự phát triển tiếp
 
-1. Khoản thu, công nợ và hạn nộp.
-2. Thanh toán mô phỏng VietQR từng khoản/toàn bộ, lịch sử và biên lai.
-3. Gửi và theo dõi kiến nghị, tích hợp phản hồi BQT.
+1. Thanh toán mô phỏng VietQR từng khoản/toàn bộ, lịch sử và biên lai.
+2. Gửi và theo dõi kiến nghị, tích hợp phản hồi BQT.
 
 Mỗi chức năng có thiết kế/API và commit riêng trước khi push lên `truong_cu_dan`. Chỉ stage file trong module này, không đưa `database.db` của demo vào commit.
 

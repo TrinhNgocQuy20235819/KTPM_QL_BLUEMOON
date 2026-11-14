@@ -145,3 +145,31 @@ def add_vehicle(database_path, user_id, body):
         raise
     finally:
         conn.close()
+
+
+def list_bills(database_path, user_id):
+    conn = connect(database_path)
+    try:
+        conn.execute("BEGIN")
+        apartment = linked_apartment(conn, user_id)
+        bills = [dict(row) for row in conn.execute("""
+            SELECT c.*, k.ten_khoan_thu, k.loai, d.ten_dot, d.thang_nam, d.han_nop, d.du_lieu_mau
+            FROM CHI_TIET_THU c
+            JOIN KHOAN_THU k ON k.ma_kt = c.ma_kt
+            JOIN DOT_THU d ON d.ma_dot = c.ma_dot
+            WHERE c.ma_ho = ? ORDER BY d.thang_nam DESC, k.ma_kt, c.ma_ct
+        """, (apartment["ma_ho"],)).fetchall()]
+        today = datetime.now(timezone(timedelta(hours=7))).date()
+        periods = {}
+        for bill in bills:
+            bill["con_no"] = bill["so_tien_phai_nop"] - bill["so_tien_da_nop"]
+            bill["trang_thai"] = ("DA_NOP_DU" if bill["con_no"] == 0 else
+                                  "NOP_THIEU" if bill["so_tien_da_nop"] > 0 else "CHUA_NOP")
+            days_left = (date.fromisoformat(bill["han_nop"]) - today).days
+            bill["tinh_trang_han"] = ("DA_HOAN_TAT" if bill["con_no"] == 0 else
+                                      "QUA_HAN" if days_left < 0 else
+                                      "SAP_DEN_HAN" if days_left <= 3 else "TRONG_HAN")
+            periods.setdefault(bill["ma_dot"], {"ma_dot": bill["ma_dot"], "ten_dot": bill["ten_dot"]})
+        return {"items": bills, "periods": list(periods.values())}
+    finally:
+        conn.close()

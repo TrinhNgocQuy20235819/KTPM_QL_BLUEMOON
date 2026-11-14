@@ -122,6 +122,8 @@ button:disabled { opacity: .65; cursor: wait; }
 }
 .stat-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
 .stat-value { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.stat-card.success { border-left-color: #10b981; }
+.stat-card.danger { border-left-color: var(--danger); }
 .stat-icon { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; border-radius: var(--radius-md); background: var(--primary-light); font-size: 22px; }
 .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .panel-card { min-width: 0; margin-bottom: 24px; overflow: hidden; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: var(--shadow-sm); scroll-margin-top: 80px; }
@@ -131,9 +133,18 @@ button:disabled { opacity: .65; cursor: wait; }
 .table-responsive { overflow-x: auto; }
 .members-table { min-width: 780px; }
 .vehicles-table { min-width: 620px; }
-.data-table.members-table th, .data-table.vehicles-table th { width: auto; white-space: nowrap; }
-.members-table .empty-row, .vehicles-table .empty-row { text-align: center; padding: 24px; color: var(--text-secondary); }
-.members-feedback, .vehicles-feedback { margin: 16px 24px; }
+.bills-table { min-width: 1180px; }
+.data-table.members-table th, .data-table.vehicles-table th, .data-table.bills-table th { width: auto; white-space: nowrap; }
+.members-table .empty-row, .vehicles-table .empty-row, .bills-table .empty-row { text-align: center; padding: 24px; color: var(--text-secondary); }
+.members-feedback, .vehicles-feedback, .bills-feedback { margin: 16px 24px; }
+.bill-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px; padding: 18px 24px; }
+.bill-filters > div { min-width: 200px; flex: 1; }
+#bills-panel { scroll-margin-top: 80px; }
+.badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge-success { background: #ecfdf5; color: #047857; }
+.badge-danger { background: #fef2f2; color: #b91c1c; }
+.badge-warning { background: #fffbeb; color: #92400e; }
+.badge-neutral { background: var(--bg-subtle); color: var(--text-secondary); }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px; }
 .data-table th, .data-table td { padding: 14px 18px; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
 .data-table th { width: 45%; color: var(--text-secondary); background: var(--bg-subtle); font-weight: 600; }

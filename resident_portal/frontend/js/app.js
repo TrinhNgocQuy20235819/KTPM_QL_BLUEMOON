@@ -1,4 +1,4 @@
-/** Cổng cư dân: tài khoản, căn hộ, thành viên và phương tiện. */
+/** Cổng cư dân: tài khoản, căn hộ, thành viên, phương tiện và công nợ. */
 import { authAPI, residentAPI } from './api.js';
 
 const $ = id => document.getElementById(id);
@@ -8,6 +8,9 @@ let savingContact = false;
 let savingMember = false;
 let savingVehicle = false;
 let viewVersion = 0;
+let currentBills = [];
+const moneyFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+const formatMoney = value => moneyFormatter.format(value);
 
 function setText(id, value) {
   $(id).textContent = value ?? 'Chưa cập nhật';
@@ -21,6 +24,7 @@ function message(id, text) {
 function showLogin(text = '') {
   viewVersion++;
   session = null;
+  currentBills = [];
   if ($('contact-dialog').open) $('contact-dialog').close();
   if ($('member-dialog').open) $('member-dialog').close();
   if ($('vehicle-dialog').open) $('vehicle-dialog').close();
@@ -45,6 +49,10 @@ function formatDate(value) {
 
 function showResident(data) {
   viewVersion++;
+  if (session?.user.ma_tk !== data.user.ma_tk) {
+    $('bill-period').value = '';
+    $('bill-payment-status').value = '';
+  }
   session = data;
   const { user, apartment } = data;
   const nameParts = user.ho_ten.trim().split(/\s+/);
@@ -58,6 +66,7 @@ function showResident(data) {
   $('edit-contact').disabled = !apartment;
   $('members-panel').hidden = !apartment;
   $('vehicles-panel').hidden = !apartment;
+  $('bills-panel').hidden = !apartment;
   $('apartment-stats').hidden = !apartment;
   $('unlinked-notice').hidden = Boolean(apartment);
   setText('household-owner', apartment?.ten_chu_ho);
@@ -79,7 +88,7 @@ function showResident(data) {
   $('login-view').hidden = true;
   $('resident-view').hidden = false;
   document.title = `${apartment?.so_can_ho || 'Cư dân'} — Blue Moon`;
-  if (apartment) { loadMembers(); loadVehicles(); }
+  if (apartment) { loadMembers(); loadVehicles(); loadBills(); }
 }
 
 function validateLogin() {
@@ -250,7 +259,8 @@ function renderRows(section, rows) {
     const row = document.createElement('tr');
     values.forEach(value => {
       const cell = document.createElement('td');
-      cell.textContent = value;
+      if (value instanceof Node) cell.append(value);
+      else cell.textContent = value;
       row.append(cell);
     });
     $(`${section}-tbody`).append(row);
@@ -308,6 +318,86 @@ function loadMembers() {
 function loadVehicles() {
   return loadList('vehicles', 'add-vehicle', residentAPI.getVehicles, renderVehicles);
 }
+
+function billBadge(code, labels) {
+  const [text, color] = labels[code] || ['Chưa xác định', 'neutral'];
+  const badge = document.createElement('span');
+  badge.className = `badge badge-${color}`;
+  badge.textContent = text;
+  return badge;
+}
+
+function renderBills() {
+  const period = $('bill-period').value;
+  const status = $('bill-payment-status').value;
+  const bills = currentBills.filter(bill => (!period || String(bill.ma_dot) === period)
+    && (!status || bill.trang_thai === status));
+  const total = key => bills.reduce((sum, bill) => sum + bill[key], 0);
+  setText('bills-total-due', formatMoney(total('so_tien_phai_nop')));
+  setText('bills-total-paid', formatMoney(total('so_tien_da_nop')));
+  setText('bills-total-debt', formatMoney(total('con_no')));
+  $('bills-demo').hidden = !bills.some(bill => bill.du_lieu_mau);
+  const overdue = bills.filter(bill => bill.tinh_trang_han === 'QUA_HAN');
+  message('bills-warning', overdue.length
+    ? `Có ${overdue.length} khoản quá hạn, tổng còn nợ ${formatMoney(overdue.reduce((sum, bill) => sum + bill.con_no, 0))}.`
+    : '');
+  if (!bills.length) {
+    tableMessage('bills', currentBills.length ? 'Không có khoản thu phù hợp bộ lọc.' : 'Căn hộ chưa có khoản thu.');
+    return;
+  }
+  const feeTypes = { BAT_BUOC: 'Bắt buộc', THU_HO: 'Thu hộ', TU_NGUYEN: 'Tự nguyện' };
+  const paymentLabels = { CHUA_NOP: ['Chưa nộp', 'danger'], NOP_THIEU: ['Nộp thiếu', 'warning'], DA_NOP_DU: ['Đã nộp đủ', 'success'] };
+  const deadlineLabels = { QUA_HAN: ['Đã quá hạn', 'danger'], SAP_DEN_HAN: ['Sắp đến hạn', 'warning'], TRONG_HAN: ['Còn trong hạn', 'neutral'], DA_HOAN_TAT: ['Đã hoàn tất', 'success'] };
+  renderRows('bills', bills.map((bill, index) => [index + 1, bill.ten_khoan_thu, feeTypes[bill.loai],
+    bill.thang_nam, formatDate(bill.han_nop), formatMoney(bill.so_tien_phai_nop),
+    formatMoney(bill.so_tien_da_nop), formatMoney(bill.con_no),
+    billBadge(bill.trang_thai, paymentLabels), billBadge(bill.tinh_trang_han, deadlineLabels)]));
+}
+
+async function loadBills() {
+  if (!session?.apartment) return;
+  const version = viewVersion;
+  const previousPeriod = $('bill-period').value;
+  let loaded = false;
+  currentBills = [];
+  $('refresh-bills').disabled = true;
+  $('bill-period').disabled = true;
+  $('bill-payment-status').disabled = true;
+  $('bills-table').setAttribute('aria-busy', 'true');
+  ['bills-total-due', 'bills-total-paid', 'bills-total-debt'].forEach(id => setText(id, '—'));
+  message('bills-error', '');
+  message('bills-warning', '');
+  $('bills-demo').hidden = true;
+  tableMessage('bills', 'Đang tải khoản thu…');
+  try {
+    const data = await residentAPI.getBills();
+    if (version !== viewVersion) return;
+    currentBills = data.items;
+    $('bill-period').replaceChildren(new Option('Tất cả kỳ thu', ''));
+    data.periods.forEach(period => $('bill-period').append(new Option(period.ten_dot, String(period.ma_dot))));
+    $('bill-period').value = data.periods.some(period => String(period.ma_dot) === previousPeriod) ? previousPeriod : '';
+    renderBills();
+    loaded = true;
+  } catch (error) {
+    if (version !== viewVersion) return;
+    if (error.status === 401) showLogin(error.message);
+    else {
+      message('bills-error', error.message);
+      tableMessage('bills', 'Không tải được khoản thu. Bấm Làm mới để thử lại.');
+    }
+  } finally {
+    if (version === viewVersion) {
+      $('refresh-bills').disabled = false;
+      $('bill-period').disabled = !loaded;
+      $('bill-payment-status').disabled = !loaded;
+      $('bills-table').setAttribute('aria-busy', 'false');
+    }
+  }
+}
+
+$('refresh-bills').addEventListener('click', loadBills);
+$('bill-period').addEventListener('change', renderBills);
+$('bill-payment-status').addEventListener('change', renderBills);
 
 function setMemberSaving(busy) {
   savingMember = busy;
