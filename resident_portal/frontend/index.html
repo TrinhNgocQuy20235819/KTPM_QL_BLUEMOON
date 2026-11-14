@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blue Moon — Cổng thông tin cư dân</title>
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/style.css">
+    <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+    <div id="boot-view" class="loading-page" role="status">Đang tải thông tin cư dân…</div>
+
+    <main id="login-view" class="login-page" hidden>
+        <section class="auth-dialog" aria-labelledby="login-title">
+            <header class="auth-card-header">
+                <div class="auth-logo-icon" aria-hidden="true">🏢</div>
+                <div>
+                    <h1 class="auth-brand-title">BLUE MOON BUILDING</h1>
+                    <p class="auth-brand-subtitle">Hệ Thống Quản Lý Thu Phí & Cư Dân (BMFM)</p>
+                </div>
+            </header>
+            <div class="auth-body">
+                <h2 id="login-title">Đăng nhập cư dân</h2>
+                <p class="text-secondary login-description">Sử dụng tài khoản được liên kết với căn hộ của bạn.</p>
+                <form id="login-form" novalidate>
+                    <div id="login-error" class="notice error" role="alert" hidden></div>
+                    <div class="form-group">
+                        <label class="form-label" for="username">Tên đăng nhập *</label>
+                        <input class="form-control" id="username" name="username" autocomplete="username" maxlength="50" placeholder="Ví dụ: cudan_a1205" required aria-describedby="username-error">
+                        <span id="username-error" class="field-error" hidden>Vui lòng nhập tên đăng nhập.</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="password">Mật khẩu *</label>
+                        <div class="input-with-icon">
+                            <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" placeholder="Nhập mật khẩu" required aria-describedby="password-error">
+                            <button id="toggle-password" class="btn-toggle-pwd" type="button" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+                        </div>
+                        <span id="password-error" class="field-error" hidden>Vui lòng nhập mật khẩu.</span>
+                    </div>
+                    <div class="form-meta">
+                        <span class="text-secondary">Phiên đăng nhập tối đa 8 giờ</span>
+                        <button id="help-button" class="text-button" type="button" aria-controls="login-help" aria-expanded="false">Cần hỗ trợ?</button>
+                    </div>
+                    <p id="login-help" class="notice" hidden>Vui lòng liên hệ Ban quản trị để được cấp tài khoản, khôi phục mật khẩu hoặc liên kết căn hộ.</p>
+                    <button id="login-submit" class="btn btn-primary login-submit" type="submit"><span>Đăng nhập</span></button>
+                </form>
+                <details class="demo-accounts">
+                    <summary>Tài khoản dùng thử</summary>
+                    <p>Dữ liệu minh họa khi chạy ở chế độ demo. Mật khẩu: <code>123456</code>.</p>
+                    <ul><li>Căn hộ A1205: <code>cudan_a1205</code></li><li>Căn hộ B0402: <code>cudan_b0402</code></li></ul>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <div id="resident-view" class="app-container" hidden>
+        <aside id="sidebar" class="sidebar" aria-label="Điều hướng cư dân">
+            <div class="sidebar-header">
+                <div class="logo-badge" aria-hidden="true">🏢</div>
+                <div class="brand-info"><h1>BLUE MOON</h1><span>FEE MANAGEMENT (BMFM)</span></div>
+            </div>
+            <nav class="sidebar-menu">
+                <div class="menu-category">DÀNH CHO CƯ DÂN</div>
+                <a class="nav-item active" href="#overview" aria-current="page"><span class="icon" aria-hidden="true">📱</span><span>Cổng Cư Dân</span></a>
+                <a class="nav-item" href="#account"><span class="icon" aria-hidden="true">👤</span><span>Thông tin tài khoản</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div id="sidebar-avatar" class="avatar" aria-hidden="true"></div>
+                    <div class="user-meta"><div id="sidebar-name" class="name"></div><span class="role-badge">Cư dân / Chủ hộ</span></div>
+                </div>
+            </div>
+        </aside>
+        <button id="menu-backdrop" class="menu-backdrop" aria-label="Đóng menu" hidden></button>
+
+        <div class="main-wrapper">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="menu-toggle" class="btn-icon menu-toggle" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+                    <h2 class="page-title">Cổng Thông Tin Cư Dân</h2>
+                </div>
+                <div class="topbar-right">
+                    <button id="logout-button" class="btn btn-danger-subtle" type="button">🚪 Đăng xuất</button>
+                    <button id="theme-toggle" class="btn-icon" type="button" aria-label="Bật giao diện tối" aria-pressed="false">🌓</button>
+                </div>
+            </header>
+            <div class="role-permission-banner role-cudan">
+                <span class="banner-badge">🏡 VAI TRÒ: CƯ DÂN / CHỦ HỘ</span>
+                <p class="banner-text"><strong id="greeting"></strong> Bạn đang xem thông tin căn hộ được liên kết với tài khoản của mình.</p>
+            </div>
+
+            <main id="overview" class="content-area">
+                <div id="session-message" class="notice error" role="alert" hidden></div>
+                <section id="unlinked-notice" class="notice" hidden>
+                    <h2>Tài khoản chưa liên kết căn hộ</h2>
+                    <p>Vui lòng liên hệ Ban quản trị để xác nhận thông tin và liên kết tài khoản với căn hộ của bạn.</p>
+                </section>
+                <section id="apartment-card" class="resident-banner" aria-labelledby="apartment-heading" hidden>
+                    <div><p class="resident-caption">CỔNG THÔNG TIN CƯ DÂN CHUNG CƯ BLUE MOON</p><h2 id="apartment-heading">Căn hộ: <span id="apartment-title"></span></h2><p id="apartment-description"></p></div>
+                    <span id="apartment-status" class="resident-status"></span>
+                </section>
+                <div id="apartment-stats" class="stats-grid" hidden>
+                    <div class="stat-card"><div class="stat-info"><div class="stat-label">Diện tích căn hộ</div><div class="stat-value"><span id="apartment-area"></span> m²</div></div><div class="stat-icon" aria-hidden="true">🏠</div></div>
+                    <div class="stat-card"><div class="stat-info"><div class="stat-label">Tầng căn hộ</div><div id="apartment-floor" class="stat-value"></div></div><div class="stat-icon" aria-hidden="true">🏢</div></div>
+                    <div class="stat-card"><div class="stat-info"><div class="stat-label">Ngày chuyển đến</div><div id="apartment-move-in" class="stat-value"></div></div><div class="stat-icon" aria-hidden="true">📅</div></div>
+                </div>
+                <div class="info-grid">
+                    <section class="panel-card" aria-labelledby="household-heading">
+                        <div class="panel-header"><h2 id="household-heading" class="panel-title">🏠 Thông Tin Căn Hộ</h2></div>
+                        <table class="data-table"><tbody>
+                            <tr><th scope="row">Số căn hộ</th><td id="household-number"></td></tr>
+                            <tr><th scope="row">Chủ hộ</th><td id="household-owner"></td></tr>
+                            <tr><th scope="row">Số điện thoại chủ hộ</th><td id="household-phone"></td></tr>
+                        </tbody></table>
+                    </section>
+                    <section id="account" class="panel-card" aria-labelledby="account-heading">
+                        <div class="panel-header"><h2 id="account-heading" class="panel-title">👤 Thông Tin Tài Khoản</h2></div>
+                        <table class="data-table"><tbody>
+                            <tr><th scope="row">Họ và tên</th><td id="account-name"></td></tr>
+                            <tr><th scope="row">Tên đăng nhập</th><td id="account-username"></td></tr>
+                            <tr><th scope="row">Số điện thoại</th><td id="account-phone"></td></tr>
+                            <tr><th scope="row">Vai trò</th><td>Cư dân</td></tr>
+                        </tbody></table>
+                    </section>
+                </div>
+                <p class="text-secondary">Nếu thông tin căn hộ chưa chính xác, vui lòng liên hệ Ban quản trị để được hỗ trợ.</p>
+            </main>
+        </div>
+    </div>
+</body>
+</html>

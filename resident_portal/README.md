@@ -1,0 +1,100 @@
+# Blue Moon — Cổng cư dân
+
+Module FE/BE được xây dựng lại độc lập trong `resident_portal/`. Source ở thư mục gốc tiếp tục là bản demo tham chiếu, không bị thay đổi. Giữ HTML/CSS/JavaScript thuần, Fetch API, Python chuẩn và SQLite; không cần cài package.
+
+## Chức năng 01 đã triển khai
+
+- Đăng nhập dành riêng cho tài khoản `CU_DAN`; báo lỗi thông tin sai, tài khoản bị khóa hoặc vai trò không phù hợp.
+- Phiên đăng nhập 8 giờ được lưu phía server, cookie HttpOnly/SameSite, mật khẩu PBKDF2 có salt. Không lưu tài khoản/token vào localStorage.
+- Khôi phục phiên khi tải lại, đăng xuất và hủy phiên; kiểm tra lại khi quay về tab.
+- Trang tổng quan hiển thị đúng căn hộ và thông tin tài khoản đang đăng nhập.
+- Tài khoản chưa gán hộ hiển thị hướng dẫn liên hệ BQT, không có hộ mặc định.
+- Responsive desktop/mobile, kiểm tra form, nút hiện/ẩn mật khẩu và hỗ trợ đăng nhập.
+- Giao diện theo bản demo: sidebar 260px, topbar, banner cư dân, thẻ thống kê và bảng thông tin; cùng màu xanh dương và chế độ sáng/tối.
+
+Các chức năng thành viên, xe, công nợ, thanh toán, biên lai và kiến nghị sẽ được làm ở các bước tiếp theo. Giao diện hiện tại chỉ có thao tác đã được triển khai.
+
+## Chạy trên Windows
+
+Nhấp đúp `resident_portal/start.bat`, sau đó mở **http://127.0.0.1:8001**.
+
+Hoặc từ terminal ở thư mục gốc repo:
+
+```powershell
+cd resident_portal
+py server.py --demo
+```
+
+Giữ terminal khi sử dụng. Cổng 8001 tách biệt bản demo gốc ở cổng 8000. Dừng bằng Ctrl+C.
+
+| Căn hộ | Tên đăng nhập | Mật khẩu demo |
+| --- | --- | --- |
+| A1205 | `cudan_a1205` | `123456` |
+| B0402 | `cudan_b0402` | `123456` |
+
+`--demo` chỉ tạo dữ liệu khi CSDL chưa có tài khoản, không reset khi khởi động lại. Bỏ `--demo` để khởi tạo schema trống. Dữ liệu riêng ở `data/resident.db` được Git bỏ qua, không sử dụng `../database.db`. Tài khoản demo chỉ dành cho chạy local.
+
+Đổi cổng hoặc dùng CSDL khác:
+
+```powershell
+py server.py --demo --port 8002 --database data/another.db
+```
+
+Máy chủ chỉ bind `127.0.0.1`, dành cho phát triển local; triển khai Internet/HTTPS và tích hợp tài khoản của hệ thống chung là bước riêng.
+
+## Cấu trúc
+
+```text
+resident_portal/
+├── server.py                 # Điểm khởi động và cấu hình CLI
+├── start.bat                 # Khởi động Windows
+├── backend/
+│   ├── database.py           # Schema và seed riêng, không reset dữ liệu
+│   ├── security.py           # Mật khẩu và token
+│   ├── auth.py               # Nghiệp vụ tài khoản, phiên và căn hộ
+│   └── http.py               # Route HTTP, kiểm tra request, static files
+├── frontend/
+│   ├── index.html
+│   ├── css/style.css
+│   ├── js/api.js
+│   ├── js/app.js
+│   └── assets/mark.svg
+├── data/                     # Tự tạo lúc chạy, dữ liệu không commit
+├── tests/test_auth.py        # Kiểm thử với CSDL tạm
+└── docs/01_DANG_NHAP.md      # Thiết kế, hợp đồng API, nghiệm thu
+```
+
+## Kiểm thử
+
+Chạy từ `resident_portal/`:
+
+```powershell
+py -m unittest discover -s tests -v
+Get-Content -Raw frontend/js/api.js | node --input-type=module --check
+Get-Content -Raw frontend/js/app.js | node --input-type=module --check
+```
+
+Test dùng server ở cổng ngẫu nhiên và SQLite trong thư mục tạm, không ghi vào dữ liệu đang chạy. Kịch bản kiểm thử giao diện thủ công nằm trong tài liệu chức năng.
+
+## Thứ tự phát triển tiếp
+
+1. Thông tin căn hộ: cập nhật liên hệ, danh sách và đăng ký thành viên.
+2. Danh sách và đăng ký phương tiện.
+3. Khoản thu, công nợ và hạn nộp.
+4. Thanh toán mô phỏng VietQR từng khoản/toàn bộ, lịch sử và biên lai.
+5. Gửi và theo dõi kiến nghị, tích hợp phản hồi BQT.
+
+Mỗi chức năng có thiết kế/API, kiểm thử và commit riêng trước khi push lên `truong_cu_dan`. Chỉ stage file trong module này, không đưa `database.db` của demo vào commit.
+
+## Commit chức năng 01
+
+Chạy ở thư mục gốc repository, trên nhánh `truong_cu_dan`:
+
+```powershell
+git add -- resident_portal
+git diff --cached --stat
+git commit -m "feat(resident): add standalone login and resident workspace"
+git push origin truong_cu_dan
+```
+
+Nếu đã stage các file khác từ trước, kiểm tra chúng trước khi commit để giữ phạm vi chức năng này. Các lệnh trên không stage tài liệu kế hoạch cũ hoặc `database.db` ở thư mục gốc.
