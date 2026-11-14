@@ -295,6 +295,76 @@ class ResidentAuthTests(unittest.TestCase):
                                         headers={"X-CSRF-Token": login["data"]["csrf_token"]})
         self.assertEqual((status, result["code"]), (403, "APARTMENT_NOT_LINKED"))
 
+    def member_body(self, **changes):
+        return {"ho_ten": "Nguyễn Minh Quân", "ngay_sinh": "2012-11-10", "gioi_tinh": "NAM",
+                "quan_he_chu_ho": "Con", "so_cccd": "", "so_dien_thoai": "", **changes}
+
+    def test_members_are_scoped_and_registration_persists(self):
+        _, login, _ = self.login()
+        status, result, _ = self.request("GET", "/api/resident/members?ma_ho=2")
+        self.assertEqual(status, 200)
+        self.assertEqual([r["ho_ten"] for r in result["data"]], ["Nguyễn Văn An"])
+        status, result, _ = self.request("POST", "/api/resident/members?ma_ho=2", self.member_body(),
+                                        headers={"X-CSRF-Token": login["data"]["csrf_token"]})
+        self.assertEqual(status, 201)
+        self.assertEqual(result["data"]["ma_ho"], 1)
+        initialize(self.database, demo=True)
+        _, result, _ = self.request("GET", "/api/resident/members")
+        self.assertEqual([r["ho_ten"] for r in result["data"]], ["Nguyễn Văn An", "Nguyễn Minh Quân"])
+        self.assertIsNone(result["data"][1]["so_cccd"])
+        self.login("cudan_b0402")
+        self.assertEqual([r["ho_ten"] for r in self.request("GET", "/api/resident/members")[1]["data"]], ["Phạm Quỳnh Nga"])
+
+    def test_member_cccd_is_unique_but_blank_is_optional(self):
+        _, login, _ = self.login()
+        headers = {"X-CSRF-Token": login["data"]["csrf_token"]}
+        body = self.member_body(so_cccd="001212009876")
+        self.assertEqual(self.request("POST", "/api/resident/members", body, headers=headers)[0], 201)
+        _, login, _ = self.login("cudan_b0402")
+        headers = {"X-CSRF-Token": login["data"]["csrf_token"]}
+        status, result, _ = self.request("POST", "/api/resident/members", body, headers=headers)
+        self.assertEqual((status, result["code"]), (409, "DUPLICATE_CCCD"))
+        for name in ("Thành viên một", "Thành viên hai"):
+            self.assertEqual(self.request("POST", "/api/resident/members", self.member_body(ho_ten=name), headers=headers)[0], 201)
+        self.assertEqual(self.execute("SELECT COUNT(*) FROM NHAN_KHAU WHERE ma_ho = 2")[0][0], 3)
+
+    def test_member_validation_rejects_invalid_data_and_owner_changes(self):
+        _, login, _ = self.login()
+        headers = {"X-CSRF-Token": login["data"]["csrf_token"]}
+        changes = [{"ho_ten": "   "}, {"ho_ten": "a" * 101}, {"ngay_sinh": "2026-02-30"},
+                   {"ngay_sinh": "9999-12-31"}, {"ngay_sinh": "20260101"}, {"gioi_tinh": "INVALID"},
+                   {"quan_he_chu_ho": "Chủ hộ"}, {"so_cccd": "123"}, {"so_cccd": "abcdefgh1234"},
+                   {"so_dien_thoai": "091123"}, {"ma_ho": 2}, {"ho_ten": None}]
+        for change in changes:
+            with self.subTest(change=change):
+                self.assertEqual(self.request("POST", "/api/resident/members", self.member_body(**change), headers=headers)[0], 400)
+        self.assertEqual(self.request("POST", "/api/resident/members", {}, headers=headers)[0], 400)
+        self.assertEqual(self.execute("SELECT COUNT(*) FROM NHAN_KHAU")[0][0], 2)
+        self.assertEqual(self.execute("SELECT ten_chu_ho FROM HO_KHAU WHERE ma_ho = 1")[0][0], "Nguyễn Văn An")
+
+    def test_members_require_session_csrf_and_linked_apartment(self):
+        self.assertEqual(self.request("GET", "/api/resident/members")[0], 401)
+        self.assertEqual(self.request("POST", "/api/resident/members", self.member_body())[0], 401)
+        self.login()
+        self.assertEqual(self.request("POST", "/api/resident/members", self.member_body())[0], 403)
+        _, login, _ = self.login("unlinked")
+        self.assertEqual(self.request("GET", "/api/resident/members")[0], 403)
+        self.assertEqual(self.request("POST", "/api/resident/members", self.member_body(),
+                                      headers={"X-CSRF-Token": login["data"]["csrf_token"]})[0], 403)
+
+    def test_member_table_upgrade_preserves_existing_data(self):
+        self.execute("UPDATE HO_KHAU SET so_dien_thoai = '0900000000' WHERE ma_ho = 1")
+        self.execute("DROP TABLE NHAN_KHAU")
+        initialize(self.database, demo=True)
+        initialize(self.database, demo=True)
+        self.assertEqual(self.execute("SELECT COUNT(*) FROM NHAN_KHAU")[0][0], 2)
+        self.assertEqual(self.execute("SELECT so_dien_thoai FROM HO_KHAU WHERE ma_ho = 1")[0][0], "0900000000")
+        self.assertEqual(self.execute("SELECT COUNT(*) FROM NGUOI_DUNG")[0][0], 5)
+        owner = self.execute("SELECT * FROM NHAN_KHAU WHERE ma_ho = 1")[0]
+        self.assertEqual(owner["ho_ten"], "Nguyễn Văn An")
+        self.assertIsNone(owner["ngay_sinh"])
+        self.assertIsNone(owner["gioi_tinh"])
+
     def test_database_without_demo_contains_no_seed_accounts(self):
         path = Path(self.directory.name) / "empty.db"
         initialize(path)

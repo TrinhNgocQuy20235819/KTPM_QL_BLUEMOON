@@ -41,6 +41,10 @@ export const authAPI = {
 };
 
 export const residentAPI = {
+  getMembers: () => request('/api/resident/members'),
+  addMember: (data, csrfToken) => request('/api/resident/members', {
+    method: 'POST', body: data, csrfToken,
+  }),
   updateContact: (phone, csrfToken) => request('/api/resident/apartment', {
     method: 'POST', body: { so_dien_thoai: phone }, csrfToken,
   }),

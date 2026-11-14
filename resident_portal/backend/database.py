@@ -29,6 +29,17 @@ def initialize(database_path, *, demo=False):
                     trang_thai TEXT NOT NULL DEFAULT 'DANG_O',
                     ngay_chuyen_den TEXT
                 );
+                CREATE TABLE IF NOT EXISTS NHAN_KHAU (
+                    ma_nk INTEGER PRIMARY KEY,
+                    ma_ho INTEGER NOT NULL REFERENCES HO_KHAU(ma_ho) ON DELETE CASCADE,
+                    ho_ten TEXT NOT NULL,
+                    ngay_sinh TEXT,
+                    gioi_tinh TEXT CHECK (gioi_tinh IN ('NAM', 'NU', 'KHAC')),
+                    so_cccd TEXT UNIQUE,
+                    quan_he_chu_ho TEXT NOT NULL,
+                    so_dien_thoai TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_nhan_khau_ma_ho ON NHAN_KHAU(ma_ho);
                 CREATE TABLE IF NOT EXISTS NGUOI_DUNG (
                     ma_tk INTEGER PRIMARY KEY,
                     ten_dang_nhap TEXT NOT NULL UNIQUE,
@@ -75,5 +86,15 @@ def initialize(database_path, *, demo=False):
                     ("cudan_a1205", hash_password("123456"), "Nguyễn Văn An", 1, "0911222333"),
                     ("cudan_b0402", hash_password("123456"), "Phạm Quỳnh Nga", 2, "0977666555"),
                 ])
+            # Bổ sung chủ hộ từ dữ liệu đã có, không đoán ngày sinh/giới tính/CCCD.
+            # Không cập nhật hay tạo lại bản ghi đã tồn tại khi khởi động lại.
+            conn.execute("""
+                INSERT INTO NHAN_KHAU (ma_ho, ho_ten, quan_he_chu_ho)
+                SELECT h.ma_ho, h.ten_chu_ho, 'Chủ hộ' FROM HO_KHAU h
+                WHERE TRIM(h.ten_chu_ho) <> '' AND NOT EXISTS (
+                    SELECT 1 FROM NHAN_KHAU n
+                    WHERE n.ma_ho = h.ma_ho AND n.quan_he_chu_ho = 'Chủ hộ'
+                )
+            """)
     finally:
         conn.close()

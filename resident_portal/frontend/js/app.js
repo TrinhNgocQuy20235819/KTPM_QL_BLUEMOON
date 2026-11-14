@@ -1,10 +1,11 @@
-/** Đăng nhập, xem căn hộ và cập nhật số điện thoại liên hệ. */
+/** Cổng cư dân: đăng nhập, thông tin căn hộ và thành viên gia đình. */
 import { authAPI, residentAPI } from './api.js';
 
 const $ = id => document.getElementById(id);
 let session = null;
 let submitting = false;
 let savingContact = false;
+let savingMember = false;
 let viewVersion = 0;
 
 function setText(id, value) {
@@ -20,6 +21,7 @@ function showLogin(text = '') {
   viewVersion++;
   session = null;
   if ($('contact-dialog').open) $('contact-dialog').close();
+  if ($('member-dialog').open) $('member-dialog').close();
   setMenu(false);
   $('boot-view').hidden = true;
   $('resident-view').hidden = true;
@@ -52,6 +54,7 @@ function showResident(data) {
   setText('account-phone', user.so_dien_thoai || 'Chưa cập nhật');
   $('apartment-card').hidden = !apartment;
   $('edit-contact').disabled = !apartment;
+  $('members-panel').hidden = !apartment;
   $('apartment-stats').hidden = !apartment;
   $('unlinked-notice').hidden = Boolean(apartment);
   setText('household-owner', apartment?.ten_chu_ho);
@@ -67,10 +70,12 @@ function showResident(data) {
   }
   message('session-message', '');
   message('contact-success', '');
+  message('members-success', '');
   $('boot-view').hidden = true;
   $('login-view').hidden = true;
   $('resident-view').hidden = false;
   document.title = `${apartment?.so_can_ho || 'Cư dân'} — Blue Moon`;
+  if (apartment) loadMembers();
 }
 
 function validateLogin() {
@@ -224,6 +229,109 @@ function setMenu(open) {
   $('menu-toggle').setAttribute('aria-expanded', String(open));
   $('menu-backdrop').hidden = !open;
 }
+
+function memberTableMessage(text) {
+  const row = document.createElement('tr');
+  const cell = document.createElement('td');
+  cell.colSpan = 7;
+  cell.className = 'empty-row';
+  cell.textContent = text;
+  row.append(cell);
+  $('members-tbody').replaceChildren(row);
+}
+
+function renderMembers(members) {
+  if (!members.length) { memberTableMessage('Chưa có thành viên được đăng ký.'); return; }
+  $('members-tbody').replaceChildren();
+  members.forEach((member, index) => {
+    const row = document.createElement('tr');
+    const values = [index + 1, member.ho_ten, formatDate(member.ngay_sinh),
+      { NAM: 'Nam', NU: 'Nữ', KHAC: 'Khác' }[member.gioi_tinh] || 'Chưa cập nhật',
+      member.quan_he_chu_ho, member.so_cccd || 'Chưa cập nhật', member.so_dien_thoai || 'Chưa cập nhật'];
+    values.forEach(value => {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    });
+    $('members-tbody').append(row);
+  });
+}
+
+async function loadMembers() {
+  if (!session?.apartment) return;
+  const version = viewVersion;
+  let loaded = false;
+  $('add-member').disabled = true;
+  $('retry-members').hidden = true;
+  $('members-table').setAttribute('aria-busy', 'true');
+  message('members-error', '');
+  memberTableMessage('Đang tải danh sách thành viên…');
+  try {
+    const members = await residentAPI.getMembers();
+    if (version !== viewVersion) return;
+    renderMembers(members);
+    loaded = true;
+  } catch (error) {
+    if (version !== viewVersion) return;
+    if (error.status === 401) showLogin(error.message);
+    else {
+      message('members-error', error.message);
+      memberTableMessage('Không tải được danh sách thành viên.');
+      $('retry-members').hidden = false;
+    }
+  } finally {
+    if (version === viewVersion) {
+      $('members-table').setAttribute('aria-busy', 'false');
+      $('add-member').disabled = !loaded;
+    }
+  }
+}
+
+function setMemberSaving(busy) {
+  savingMember = busy;
+  $('member-form').setAttribute('aria-busy', String(busy));
+  $('member-form').querySelectorAll('button, input, select').forEach(field => { field.disabled = busy; });
+  $('save-member').textContent = busy ? 'Đang đăng ký…' : 'Đăng ký';
+}
+
+$('retry-members').addEventListener('click', loadMembers);
+$('add-member').addEventListener('click', () => {
+  if (!session?.apartment) return;
+  $('member-form').reset();
+  $('member-birthday').max = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  message('member-error', '');
+  message('members-success', '');
+  $('member-dialog').showModal();
+});
+document.querySelectorAll('[data-close-member]').forEach(button => {
+  button.addEventListener('click', () => { if (!savingMember) $('member-dialog').close(); });
+});
+$('member-dialog').addEventListener('cancel', event => {
+  if (savingMember) event.preventDefault();
+});
+$('member-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (savingMember || !session?.apartment) return;
+  $('member-name').value = $('member-name').value.trim();
+  if (!$('member-form').reportValidity()) return;
+  const data = Object.fromEntries(new FormData($('member-form')));
+  const userId = session.user.ma_tk;
+  setMemberSaving(true);
+  message('member-error', '');
+  try {
+    await residentAPI.addMember(data, session.csrf_token);
+    if (!session || session.user.ma_tk !== userId) return;
+    viewVersion++;
+    $('member-dialog').close();
+    message('members-success', 'Đã đăng ký thành viên gia đình.');
+    await loadMembers();
+  } catch (error) {
+    if (error.status === 401) showLogin(error.message);
+    else message('member-error', error.message);
+  } finally {
+    setMemberSaving(false);
+  }
+});
 
 $('menu-toggle').addEventListener('click', () => setMenu(!$('sidebar').classList.contains('open')));
 $('menu-backdrop').addEventListener('click', () => setMenu(false));
