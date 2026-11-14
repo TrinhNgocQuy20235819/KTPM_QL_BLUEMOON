@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .auth import APIError, AuthService, SESSION_SECONDS
+from .resident import update_contact
 
 COOKIE_NAME = "bmfm_resident_session"
 MAX_BODY_BYTES = 16_384
@@ -89,6 +90,13 @@ class ResidentHandler(BaseHTTPRequestHandler):
         if self.headers.get("Sec-Fetch-Site") == "cross-site":
             raise APIError(403, "Yêu cầu không đến từ cổng cư dân.", "INVALID_ORIGIN")
 
+    def mutation_session(self, token):
+        session = self.server.auth.current(token)
+        csrf = self.headers.get("X-CSRF-Token", "")
+        if not hmac.compare_digest(csrf.encode("utf-8"), session["csrf_token"].encode("utf-8")):
+            raise APIError(403, "Yêu cầu không hợp lệ. Vui lòng tải lại trang.", "INVALID_CSRF")
+        return session
+
     def do_GET(self):
         self.dispatch("GET")
 
@@ -123,12 +131,14 @@ class ResidentHandler(BaseHTTPRequestHandler):
             self.send_json({"success": True, "data": self.server.auth.current(token)})
         elif method == "POST" and path == "/api/auth/logout":
             self.read_body()
-            session = self.server.auth.current(token)
-            csrf = self.headers.get("X-CSRF-Token", "")
-            if not hmac.compare_digest(csrf.encode("utf-8"), session["csrf_token"].encode("utf-8")):
-                raise APIError(403, "Yêu cầu không hợp lệ. Vui lòng tải lại trang.", "INVALID_CSRF")
+            self.mutation_session(token)
             self.server.auth.logout(token)
             self.send_json({"success": True, "message": "Đã đăng xuất."}, cookie=self.session_cookie("", clear=True))
+        elif method == "POST" and path == "/api/resident/apartment":
+            body = self.read_body()
+            session = self.mutation_session(token)
+            apartment = update_contact(self.server.auth.database_path, session["user"]["ma_tk"], body)
+            self.send_json({"success": True, "data": apartment})
         else:
             raise APIError(404, "Không tìm thấy API này.", "NOT_FOUND")
 

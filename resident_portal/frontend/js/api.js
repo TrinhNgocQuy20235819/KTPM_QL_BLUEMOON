@@ -39,3 +39,9 @@ export const authAPI = {
   me: () => request('/api/auth/me'),
   logout: csrfToken => request('/api/auth/logout', { method: 'POST', body: {}, csrfToken }),
 };
+
+export const residentAPI = {
+  updateContact: (phone, csrfToken) => request('/api/resident/apartment', {
+    method: 'POST', body: { so_dien_thoai: phone }, csrfToken,
+  }),
+};

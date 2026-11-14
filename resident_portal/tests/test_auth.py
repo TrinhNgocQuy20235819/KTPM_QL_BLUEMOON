@@ -252,6 +252,49 @@ class ResidentAuthTests(unittest.TestCase):
         self.assertEqual(self.execute("SELECT so_dien_thoai FROM HO_KHAU WHERE ma_ho = 1")[0][0], "0900000000")
         self.assertEqual(self.execute("SELECT COUNT(*) FROM NGUOI_DUNG")[0][0], 5)
 
+    def test_contact_update_only_changes_linked_household(self):
+        _, login, _ = self.login()
+        csrf = {"X-CSRF-Token": login["data"]["csrf_token"]}
+        status, result, _ = self.request("POST", "/api/resident/apartment?ma_ho=2",
+                                        {"so_dien_thoai": " 0900000000 "}, headers=csrf)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["data"]["so_can_ho"], "A1205")
+        self.assertEqual(result["data"]["so_dien_thoai"], "0900000000")
+        self.assertEqual(self.execute("SELECT so_dien_thoai FROM HO_KHAU WHERE ma_ho = 2")[0][0], "0977666555")
+        _, restored, _ = self.request("GET", "/api/auth/me")
+        self.assertEqual(restored["data"]["apartment"]["so_dien_thoai"], "0900000000")
+        self.assertEqual(restored["data"]["apartment"]["ten_chu_ho"], "Nguyễn Văn An")
+        self.assertEqual(restored["data"]["apartment"]["dien_tich"], 85.5)
+        self.assertEqual(restored["data"]["user"]["so_dien_thoai"], "0911222333")
+
+    def test_contact_rejects_invalid_phone_and_extra_fields(self):
+        _, login, _ = self.login()
+        csrf = {"X-CSRF-Token": login["data"]["csrf_token"]}
+        bodies = [{"so_dien_thoai": value} for value in
+                  (None, 900000000, "", "090123", "abcdefghij", "0911 222 333", "０９０１２３４５６７")]
+        bodies += [{}, {"so_dien_thoai": "0900000000", "ma_ho": 2},
+                   {"so_dien_thoai": "0900000000", "ten_chu_ho": "Tên khác", "dien_tich": 1}]
+        for body in bodies:
+            with self.subTest(body=body):
+                self.assertEqual(self.request("POST", "/api/resident/apartment", body, headers=csrf)[0], 400)
+        self.assertEqual(self.execute("SELECT so_dien_thoai FROM HO_KHAU WHERE ma_ho = 1")[0][0], "0911222333")
+
+    def test_contact_requires_session_and_csrf(self):
+        body = {"so_dien_thoai": "0900000000"}
+        self.assertEqual(self.request("POST", "/api/resident/apartment", body)[0], 401)
+        self.login()
+        self.assertEqual(self.request("POST", "/api/resident/apartment", body)[0], 403)
+        self.assertEqual(self.request("POST", "/api/resident/apartment", body,
+                                      headers={"X-CSRF-Token": "wrong"})[0], 403)
+        self.assertEqual(self.execute("SELECT so_dien_thoai FROM HO_KHAU WHERE ma_ho = 1")[0][0], "0911222333")
+
+    def test_unlinked_contact_update_is_rejected(self):
+        _, login, _ = self.login("unlinked")
+        status, result, _ = self.request("POST", "/api/resident/apartment",
+                                        {"so_dien_thoai": "0900000000"},
+                                        headers={"X-CSRF-Token": login["data"]["csrf_token"]})
+        self.assertEqual((status, result["code"]), (403, "APARTMENT_NOT_LINKED"))
+
     def test_database_without_demo_contains_no_seed_accounts(self):
         path = Path(self.directory.name) / "empty.db"
         initialize(path)

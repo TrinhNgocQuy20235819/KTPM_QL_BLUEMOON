@@ -1,9 +1,11 @@
-/** Chức năng 01: đăng nhập, đăng xuất và hiển thị căn hộ của phiên hiện tại. */
-import { authAPI } from './api.js';
+/** Đăng nhập, xem căn hộ và cập nhật số điện thoại liên hệ. */
+import { authAPI, residentAPI } from './api.js';
 
 const $ = id => document.getElementById(id);
 let session = null;
 let submitting = false;
+let savingContact = false;
+let viewVersion = 0;
 
 function setText(id, value) {
   $(id).textContent = value ?? 'Chưa cập nhật';
@@ -15,7 +17,9 @@ function message(id, text) {
 }
 
 function showLogin(text = '') {
+  viewVersion++;
   session = null;
+  if ($('contact-dialog').open) $('contact-dialog').close();
   setMenu(false);
   $('boot-view').hidden = true;
   $('resident-view').hidden = true;
@@ -36,6 +40,7 @@ function formatDate(value) {
 }
 
 function showResident(data) {
+  viewVersion++;
   session = data;
   const { user, apartment } = data;
   const nameParts = user.ho_ten.trim().split(/\s+/);
@@ -46,6 +51,7 @@ function showResident(data) {
   setText('account-username', user.ten_dang_nhap);
   setText('account-phone', user.so_dien_thoai || 'Chưa cập nhật');
   $('apartment-card').hidden = !apartment;
+  $('edit-contact').disabled = !apartment;
   $('apartment-stats').hidden = !apartment;
   $('unlinked-notice').hidden = Boolean(apartment);
   setText('household-owner', apartment?.ten_chu_ho);
@@ -60,6 +66,7 @@ function showResident(data) {
     setText('apartment-status', { DANG_O: 'Đang sinh sống', CHO_THUE: 'Căn hộ cho thuê', TRONG: 'Căn hộ trống' }[apartment.trang_thai] || 'Chưa cập nhật');
   }
   message('session-message', '');
+  message('contact-success', '');
   $('boot-view').hidden = true;
   $('login-view').hidden = true;
   $('resident-view').hidden = false;
@@ -139,9 +146,12 @@ $('logout-button').addEventListener('click', async () => {
 
 // Đồng bộ phiên khi quay lại tab; khóa tài khoản/đăng xuất ở tab khác có hiệu lực.
 async function restoreSession(initial = false) {
+  const version = viewVersion;
   try {
-    showResident(await authAPI.me());
+    const data = await authAPI.me();
+    if (version === viewVersion) showResident(data);
   } catch (error) {
+    if (version !== viewVersion) return;
     if (error.status === 401) showLogin(initial ? '' : error.message);
     else if (session) message('session-message', error.message);
     else showLogin(error.message);
@@ -153,6 +163,60 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pageshow', event => {
   if (event.persisted) restoreSession();
+});
+
+function setContactSaving(busy) {
+  savingContact = busy;
+  $('contact-form').setAttribute('aria-busy', String(busy));
+  $('contact-form').querySelectorAll('button').forEach(button => { button.disabled = busy; });
+  $('contact-phone').readOnly = busy;
+  $('save-contact').textContent = busy ? 'Đang lưu…' : 'Lưu thay đổi';
+}
+
+$('edit-contact').addEventListener('click', () => {
+  if (!session?.apartment) return;
+  $('contact-phone').value = session.apartment.so_dien_thoai || '';
+  $('contact-phone').setAttribute('aria-invalid', 'false');
+  $('contact-phone-error').hidden = true;
+  message('contact-error', '');
+  message('contact-success', '');
+  $('contact-dialog').showModal();
+});
+
+document.querySelectorAll('[data-close-contact]').forEach(button => {
+  button.addEventListener('click', () => { if (!savingContact) $('contact-dialog').close(); });
+});
+$('contact-dialog').addEventListener('cancel', event => {
+  if (savingContact) event.preventDefault();
+});
+$('contact-phone').addEventListener('input', () => {
+  $('contact-phone').setAttribute('aria-invalid', 'false');
+  $('contact-phone-error').hidden = true;
+});
+$('contact-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (savingContact || !session?.apartment) return;
+  const phone = $('contact-phone').value.trim();
+  const valid = /^0[0-9]{9,10}$/.test(phone);
+  $('contact-phone').setAttribute('aria-invalid', String(!valid));
+  $('contact-phone-error').hidden = valid;
+  if (!valid) { $('contact-phone').focus(); return; }
+
+  const userId = session.user.ma_tk;
+  setContactSaving(true);
+  message('contact-error', '');
+  try {
+    const apartment = await residentAPI.updateContact(phone, session.csrf_token);
+    if (!session || session.user.ma_tk !== userId) return;
+    showResident({ ...session, apartment });
+    $('contact-dialog').close();
+    message('contact-success', 'Đã cập nhật số điện thoại liên hệ căn hộ.');
+  } catch (error) {
+    if (error.status === 401) showLogin(error.message);
+    else message('contact-error', error.message);
+  } finally {
+    setContactSaving(false);
+  }
 });
 
 function setMenu(open) {

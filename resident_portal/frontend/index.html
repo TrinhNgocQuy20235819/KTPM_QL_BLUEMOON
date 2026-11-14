@@ -92,6 +92,7 @@
 
             <main id="overview" class="content-area">
                 <div id="session-message" class="notice error" role="alert" hidden></div>
+                <p id="contact-success" class="notice success" role="status" hidden></p>
                 <section id="unlinked-notice" class="notice" hidden>
                     <h2>Tài khoản chưa liên kết căn hộ</h2>
                     <p>Vui lòng liên hệ Ban quản trị để xác nhận thông tin và liên kết tài khoản với căn hộ của bạn.</p>
@@ -107,7 +108,10 @@
                 </div>
                 <div class="info-grid">
                     <section class="panel-card" aria-labelledby="household-heading">
-                        <div class="panel-header"><h2 id="household-heading" class="panel-title">🏠 Thông Tin Căn Hộ</h2></div>
+                        <div class="panel-header">
+                            <h2 id="household-heading" class="panel-title">🏠 Thông Tin Căn Hộ</h2>
+                            <button id="edit-contact" class="btn btn-primary btn-sm" type="button" disabled>Cập nhật liên hệ</button>
+                        </div>
                         <table class="data-table"><tbody>
                             <tr><th scope="row">Số căn hộ</th><td id="household-number"></td></tr>
                             <tr><th scope="row">Chủ hộ</th><td id="household-owner"></td></tr>
@@ -128,5 +132,28 @@
             </main>
         </div>
     </div>
+
+    <dialog id="contact-dialog" class="modal-dialog" aria-labelledby="contact-title">
+        <form id="contact-form" novalidate>
+            <div class="modal-header">
+                <h2 id="contact-title" class="modal-title">Cập nhật liên hệ căn hộ</h2>
+                <button class="modal-close" type="button" data-close-contact aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-secondary contact-description">Số điện thoại để Ban quản trị liên hệ căn hộ của bạn.</p>
+                <div id="contact-error" class="notice error" role="alert" hidden></div>
+                <div class="form-group">
+                    <label class="form-label" for="contact-phone">Số điện thoại liên hệ *</label>
+                    <input id="contact-phone" class="form-control" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" required autofocus aria-describedby="contact-hint contact-phone-error">
+                    <p id="contact-hint" class="text-secondary">Nhập 10–11 chữ số, bắt đầu bằng 0.</p>
+                    <span id="contact-phone-error" class="field-error" hidden>Số điện thoại chưa đúng định dạng.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" data-close-contact>Hủy</button>
+                <button id="save-contact" class="btn btn-primary" type="submit">Lưu thay đổi</button>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>

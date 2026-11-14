@@ -12,7 +12,15 @@ Module FE/BE được xây dựng lại độc lập trong `resident_portal/`. S
 - Responsive desktop/mobile, kiểm tra form, nút hiện/ẩn mật khẩu và hỗ trợ đăng nhập.
 - Giao diện theo bản demo: sidebar 260px, topbar, banner cư dân, thẻ thống kê và bảng thông tin; cùng màu xanh dương và chế độ sáng/tối.
 
-Các chức năng thành viên, xe, công nợ, thanh toán, biên lai và kiến nghị sẽ được làm ở các bước tiếp theo. Giao diện hiện tại chỉ có thao tác đã được triển khai.
+## Chức năng 02 — Cập nhật liên hệ căn hộ
+
+- Trong bảng **Thông Tin Căn Hộ**, chọn **Cập nhật liên hệ**, nhập số điện thoại rồi **Lưu thay đổi**.
+- Chấp nhận số có 10–11 chữ số, bắt đầu bằng 0; FE và BE cùng kiểm tra.
+- Lưu thành công cập nhật bảng ngay; tải lại trang vẫn giữ số mới. Hủy/Escape không lưu.
+- Chỉ sửa số liên hệ của căn hộ đang đăng nhập; thông tin tài khoản và các trường căn hộ khác giữ nguyên.
+- API: `POST /api/resident/apartment`, body `{ "so_dien_thoai": "0901234567" }`, cần cookie phiên và header `X-CSRF-Token`.
+
+Thành viên, xe, công nợ, thanh toán, biên lai và kiến nghị sẽ được làm ở các bước tiếp theo.
 
 ## Chạy trên Windows
 
@@ -52,6 +60,7 @@ resident_portal/
 │   ├── database.py           # Schema và seed riêng, không reset dữ liệu
 │   ├── security.py           # Mật khẩu và token
 │   ├── auth.py               # Nghiệp vụ tài khoản, phiên và căn hộ
+│   ├── resident.py           # Cập nhật liên hệ căn hộ theo tài khoản
 │   └── http.py               # Route HTTP, kiểm tra request, static files
 ├── frontend/
 │   ├── index.html
@@ -78,7 +87,7 @@ Test dùng server ở cổng ngẫu nhiên và SQLite trong thư mục tạm, kh
 
 ## Thứ tự phát triển tiếp
 
-1. Thông tin căn hộ: cập nhật liên hệ, danh sách và đăng ký thành viên.
+1. Danh sách và đăng ký thành viên gia đình.
 2. Danh sách và đăng ký phương tiện.
 3. Khoản thu, công nợ và hạn nộp.
 4. Thanh toán mô phỏng VietQR từng khoản/toàn bộ, lịch sử và biên lai.
