@@ -29,7 +29,16 @@ Module FE/BE được xây dựng lại độc lập trong `resident_portal/`. S
 - `GET /api/resident/members` lấy danh sách; `POST /api/resident/members` đăng ký, cần cookie phiên và `X-CSRF-Token`.
 - Khởi động lại server sẽ tự thêm bảng `NHAN_KHAU` và bổ sung chủ hộ đang có, giữ nguyên tài khoản và số liên hệ đã lưu. Dữ liệu chủ hộ chưa biết (ngày sinh, giới tính, CCCD) hiển thị **Chưa cập nhật**.
 
-Xe, công nợ, thanh toán, biên lai và kiến nghị sẽ được làm ở các bước tiếp theo.
+## Chức năng 04 — Phương tiện gửi xe
+
+- Xem bảng **Phương Tiện Gửi Xe**, bấm **Đăng ký gửi xe** để thêm xe máy, ô tô hoặc xe đạp điện.
+- Bắt buộc loại xe và biển số; tên/nhãn hiệu có thể để trống. Biển số cần 4–12 chữ/số (không tính dấu phân cách), có cả chữ và số; tên xe tối đa 100 ký tự.
+- Biển số hiển thị viết hoa; kiểm tra trùng không phân biệt hoa/thường, khoảng trắng, dấu chấm hoặc gạch ngang.
+- Chỉ xem/thêm xe của căn hộ đang đăng nhập. Lỗi giữ nội dung form để sửa; Hủy/Escape không lưu.
+- `GET /api/resident/vehicles` lấy danh sách; `POST /api/resident/vehicles` đăng ký, cần cookie phiên và `X-CSRF-Token`.
+- Khởi động lại server tự thêm bảng `PHUONG_TIEN`, giữ dữ liệu đã có. Phần này chưa sửa/xóa xe và chưa tính lại phí kỳ thu.
+
+Công nợ, thanh toán, biên lai và kiến nghị sẽ được làm ở các bước tiếp theo.
 
 ## Chạy trên Windows
 
@@ -69,7 +78,7 @@ resident_portal/
 │   ├── database.py           # Schema và seed riêng, không reset dữ liệu
 │   ├── security.py           # Mật khẩu và token
 │   ├── auth.py               # Nghiệp vụ tài khoản, phiên và căn hộ
-│   ├── resident.py           # Liên hệ căn hộ và thành viên gia đình
+│   ├── resident.py           # Liên hệ căn hộ, thành viên và phương tiện
 │   └── http.py               # Route HTTP, kiểm tra request, static files
 ├── frontend/
 │   ├── index.html
@@ -96,12 +105,11 @@ Test dùng server ở cổng ngẫu nhiên và SQLite trong thư mục tạm, kh
 
 ## Thứ tự phát triển tiếp
 
-1. Danh sách và đăng ký phương tiện.
-2. Khoản thu, công nợ và hạn nộp.
-3. Thanh toán mô phỏng VietQR từng khoản/toàn bộ, lịch sử và biên lai.
-4. Gửi và theo dõi kiến nghị, tích hợp phản hồi BQT.
+1. Khoản thu, công nợ và hạn nộp.
+2. Thanh toán mô phỏng VietQR từng khoản/toàn bộ, lịch sử và biên lai.
+3. Gửi và theo dõi kiến nghị, tích hợp phản hồi BQT.
 
-Mỗi chức năng có thiết kế/API, kiểm thử và commit riêng trước khi push lên `truong_cu_dan`. Chỉ stage file trong module này, không đưa `database.db` của demo vào commit.
+Mỗi chức năng có thiết kế/API và commit riêng trước khi push lên `truong_cu_dan`. Chỉ stage file trong module này, không đưa `database.db` của demo vào commit.
 
 ## Commit chức năng 01
 

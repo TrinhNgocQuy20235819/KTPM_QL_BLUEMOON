@@ -145,6 +145,23 @@
                         </table>
                     </div>
                 </section>
+                <section id="vehicles-panel" class="panel-card" aria-labelledby="vehicles-heading" hidden>
+                    <div class="panel-header">
+                        <h2 id="vehicles-heading" class="panel-title">🛵 Phương Tiện Gửi Xe</h2>
+                        <div class="panel-actions">
+                            <button id="retry-vehicles" class="btn btn-secondary btn-sm" type="button" hidden>Thử lại</button>
+                            <button id="add-vehicle" class="btn btn-primary btn-sm" type="button" disabled>➕ Đăng ký gửi xe</button>
+                        </div>
+                    </div>
+                    <p id="vehicles-error" class="notice error vehicles-feedback" role="alert" hidden></p>
+                    <p id="vehicles-success" class="notice success vehicles-feedback" role="status" hidden></p>
+                    <div class="table-responsive">
+                        <table id="vehicles-table" class="data-table vehicles-table">
+                            <thead><tr><th scope="col">STT</th><th scope="col">Loại xe</th><th scope="col">Biển số</th><th scope="col">Tên / Nhãn hiệu</th><th scope="col">Ngày đăng ký</th></tr></thead>
+                            <tbody id="vehicles-tbody"></tbody>
+                        </table>
+                    </div>
+                </section>
                 <p class="text-secondary">Nếu thông tin căn hộ chưa chính xác, vui lòng liên hệ Ban quản trị để được hỗ trợ.</p>
             </main>
         </div>
@@ -217,6 +234,36 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" type="button" data-close-member>Hủy</button>
                 <button id="save-member" class="btn btn-primary" type="submit">Đăng ký</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="vehicle-dialog" class="modal-dialog" aria-labelledby="vehicle-title">
+        <form id="vehicle-form" novalidate>
+            <div class="modal-header">
+                <h2 id="vehicle-title" class="modal-title">Đăng ký gửi xe</h2>
+                <button class="modal-close" type="button" data-close-vehicle aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="vehicle-error" class="notice error" role="alert" hidden></div>
+                <div class="form-group">
+                    <label class="form-label" for="vehicle-type">Loại phương tiện *</label>
+                    <select id="vehicle-type" class="form-control" name="loai_xe" required>
+                        <option value="XE_MAY">Xe máy</option><option value="O_TO">Ô tô</option><option value="XE_DAP_DIEN">Xe đạp điện</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="vehicle-plate">Biển số *</label>
+                    <input id="vehicle-plate" class="form-control" name="bien_so" maxlength="20" placeholder="Ví dụ: 29B1-123.45" required autofocus aria-describedby="vehicle-plate-hint">
+                    <p id="vehicle-plate-hint" class="text-secondary">Biển số gồm chữ và số; có thể dùng dấu chấm, gạch ngang hoặc khoảng trắng.</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="vehicle-name">Tên / Nhãn hiệu xe</label>
+                    <input id="vehicle-name" class="form-control" name="ten_xe" maxlength="100" placeholder="Ví dụ: Honda Vision / Mazda CX-5">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" data-close-vehicle>Hủy</button>
+                <button id="save-vehicle" class="btn btn-primary" type="submit">Đăng ký</button>
             </div>
         </form>
     </dialog>

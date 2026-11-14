@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .auth import APIError, AuthService, SESSION_SECONDS
-from .resident import add_member, list_members, update_contact
+from .resident import add_member, add_vehicle, list_members, list_vehicles, update_contact
 
 COOKIE_NAME = "bmfm_resident_session"
 MAX_BODY_BYTES = 16_384
@@ -148,6 +148,15 @@ class ResidentHandler(BaseHTTPRequestHandler):
             session = self.mutation_session(token)
             member = add_member(self.server.auth.database_path, session["user"]["ma_tk"], body)
             self.send_json({"success": True, "data": member}, 201)
+        elif method == "GET" and path == "/api/resident/vehicles":
+            session = self.server.auth.current(token)
+            vehicles = list_vehicles(self.server.auth.database_path, session["user"]["ma_tk"])
+            self.send_json({"success": True, "data": vehicles})
+        elif method == "POST" and path == "/api/resident/vehicles":
+            body = self.read_body()
+            session = self.mutation_session(token)
+            vehicle = add_vehicle(self.server.auth.database_path, session["user"]["ma_tk"], body)
+            self.send_json({"success": True, "data": vehicle}, 201)
         else:
             raise APIError(404, "Không tìm thấy API này.", "NOT_FOUND")
 

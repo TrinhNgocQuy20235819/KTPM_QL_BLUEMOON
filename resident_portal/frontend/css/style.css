@@ -130,9 +130,10 @@ button:disabled { opacity: .65; cursor: wait; }
 .panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .table-responsive { overflow-x: auto; }
 .members-table { min-width: 780px; }
-.data-table.members-table th { width: auto; white-space: nowrap; }
-.members-table .empty-row { text-align: center; padding: 24px; color: var(--text-secondary); }
-.members-feedback { margin: 16px 24px; }
+.vehicles-table { min-width: 620px; }
+.data-table.members-table th, .data-table.vehicles-table th { width: auto; white-space: nowrap; }
+.members-table .empty-row, .vehicles-table .empty-row { text-align: center; padding: 24px; color: var(--text-secondary); }
+.members-feedback, .vehicles-feedback { margin: 16px 24px; }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px; }
 .data-table th, .data-table td { padding: 14px 18px; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
 .data-table th { width: 45%; color: var(--text-secondary); background: var(--bg-subtle); font-weight: 600; }

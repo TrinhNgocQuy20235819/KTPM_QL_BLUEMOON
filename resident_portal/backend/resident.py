@@ -8,6 +8,7 @@ from .auth import APIError
 from .database import connect
 
 MEMBER_RELATIONS = ("Vợ", "Chồng", "Con", "Bố", "Mẹ", "Anh/Chị/Em", "Người thân", "Người thuê")
+VEHICLE_TYPES = ("XE_MAY", "O_TO", "XE_DAP_DIEN")
 
 
 def linked_apartment(conn, user_id):
@@ -91,6 +92,56 @@ def add_member(database_path, user_id, body):
     except sqlite3.IntegrityError as error:
         if "NHAN_KHAU.so_cccd" in str(error):
             raise APIError(409, "CCCD đã được đăng ký trong hệ thống.", "DUPLICATE_CCCD") from None
+        raise
+    finally:
+        conn.close()
+
+
+def list_vehicles(database_path, user_id):
+    conn = connect(database_path)
+    try:
+        conn.execute("BEGIN")
+        apartment = linked_apartment(conn, user_id)
+        return [dict(row) for row in conn.execute("""
+            SELECT ma_pt, ma_ho, loai_xe, bien_so, ten_xe, ngay_dang_ky
+            FROM PHUONG_TIEN WHERE ma_ho = ? ORDER BY ma_pt
+        """, (apartment["ma_ho"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+def add_vehicle(database_path, user_id, body):
+    fields = ("loai_xe", "bien_so", "ten_xe")
+    if set(body) - set(fields) or any(not isinstance(body.get(key, ""), str) for key in fields):
+        raise APIError(400, "Thông tin phương tiện không hợp lệ.", "INVALID_FIELDS")
+    data = {key: body.get(key, "").strip() for key in fields}
+    if data["loai_xe"] not in VEHICLE_TYPES:
+        raise APIError(400, "Vui lòng chọn loại phương tiện hợp lệ.", "INVALID_VEHICLE_TYPE")
+    plate = data["bien_so"].upper()
+    # Giữ cách viết biển số để hiển thị; dùng bản chuẩn để chống trùng khác dấu/case.
+    canonical_plate = re.sub(r"[ .-]", "", plate)
+    if (not re.fullmatch(r"[A-Z0-9 .-]{4,20}", plate)
+            or not re.fullmatch(r"(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{4,12}", canonical_plate)):
+        raise APIError(400, "Biển số cần có 4–12 chữ/số, gồm cả chữ và số; chỉ thêm dấu chấm, gạch ngang hoặc khoảng trắng.", "INVALID_PLATE")
+    if len(data["ten_xe"]) > 100:
+        raise APIError(400, "Tên/nhãn hiệu xe không được quá 100 ký tự.", "INVALID_VEHICLE_NAME")
+
+    conn = connect(database_path)
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            apartment = linked_apartment(conn, user_id)
+            registered_on = datetime.now(timezone(timedelta(hours=7))).date().isoformat()
+            cursor = conn.execute("""
+                INSERT INTO PHUONG_TIEN (ma_ho, loai_xe, bien_so, bien_so_chuan, ten_xe, ngay_dang_ky)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (apartment["ma_ho"], data["loai_xe"], plate, canonical_plate,
+                  data["ten_xe"] or None, registered_on))
+            return {"ma_pt": cursor.lastrowid, "ma_ho": apartment["ma_ho"], "loai_xe": data["loai_xe"],
+                    "bien_so": plate, "ten_xe": data["ten_xe"] or None, "ngay_dang_ky": registered_on}
+    except sqlite3.IntegrityError as error:
+        if "PHUONG_TIEN.bien_so_chuan" in str(error):
+            raise APIError(409, "Biển số này đã được đăng ký trong hệ thống.", "DUPLICATE_PLATE") from None
         raise
     finally:
         conn.close()

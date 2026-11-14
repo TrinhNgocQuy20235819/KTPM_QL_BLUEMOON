@@ -40,6 +40,16 @@ def initialize(database_path, *, demo=False):
                     so_dien_thoai TEXT
                 );
                 CREATE INDEX IF NOT EXISTS idx_nhan_khau_ma_ho ON NHAN_KHAU(ma_ho);
+                CREATE TABLE IF NOT EXISTS PHUONG_TIEN (
+                    ma_pt INTEGER PRIMARY KEY,
+                    ma_ho INTEGER NOT NULL REFERENCES HO_KHAU(ma_ho) ON DELETE CASCADE,
+                    loai_xe TEXT NOT NULL CHECK (loai_xe IN ('XE_MAY', 'O_TO', 'XE_DAP_DIEN')),
+                    bien_so TEXT NOT NULL,
+                    bien_so_chuan TEXT NOT NULL UNIQUE,
+                    ten_xe TEXT,
+                    ngay_dang_ky TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_phuong_tien_ma_ho ON PHUONG_TIEN(ma_ho);
                 CREATE TABLE IF NOT EXISTS NGUOI_DUNG (
                     ma_tk INTEGER PRIMARY KEY,
                     ten_dang_nhap TEXT NOT NULL UNIQUE,

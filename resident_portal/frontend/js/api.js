@@ -41,6 +41,10 @@ export const authAPI = {
 };
 
 export const residentAPI = {
+  getVehicles: () => request('/api/resident/vehicles'),
+  addVehicle: (data, csrfToken) => request('/api/resident/vehicles', {
+    method: 'POST', body: data, csrfToken,
+  }),
   getMembers: () => request('/api/resident/members'),
   addMember: (data, csrfToken) => request('/api/resident/members', {
     method: 'POST', body: data, csrfToken,

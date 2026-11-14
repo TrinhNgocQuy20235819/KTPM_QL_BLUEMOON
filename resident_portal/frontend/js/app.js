@@ -1,4 +1,4 @@
-/** Cổng cư dân: đăng nhập, thông tin căn hộ và thành viên gia đình. */
+/** Cổng cư dân: tài khoản, căn hộ, thành viên và phương tiện. */
 import { authAPI, residentAPI } from './api.js';
 
 const $ = id => document.getElementById(id);
@@ -6,6 +6,7 @@ let session = null;
 let submitting = false;
 let savingContact = false;
 let savingMember = false;
+let savingVehicle = false;
 let viewVersion = 0;
 
 function setText(id, value) {
@@ -22,6 +23,7 @@ function showLogin(text = '') {
   session = null;
   if ($('contact-dialog').open) $('contact-dialog').close();
   if ($('member-dialog').open) $('member-dialog').close();
+  if ($('vehicle-dialog').open) $('vehicle-dialog').close();
   setMenu(false);
   $('boot-view').hidden = true;
   $('resident-view').hidden = true;
@@ -55,6 +57,7 @@ function showResident(data) {
   $('apartment-card').hidden = !apartment;
   $('edit-contact').disabled = !apartment;
   $('members-panel').hidden = !apartment;
+  $('vehicles-panel').hidden = !apartment;
   $('apartment-stats').hidden = !apartment;
   $('unlinked-notice').hidden = Boolean(apartment);
   setText('household-owner', apartment?.ten_chu_ho);
@@ -71,11 +74,12 @@ function showResident(data) {
   message('session-message', '');
   message('contact-success', '');
   message('members-success', '');
+  message('vehicles-success', '');
   $('boot-view').hidden = true;
   $('login-view').hidden = true;
   $('resident-view').hidden = false;
   document.title = `${apartment?.so_can_ho || 'Cư dân'} — Blue Moon`;
-  if (apartment) loadMembers();
+  if (apartment) { loadMembers(); loadVehicles(); }
 }
 
 function validateLogin() {
@@ -230,61 +234,79 @@ function setMenu(open) {
   $('menu-backdrop').hidden = !open;
 }
 
-function memberTableMessage(text) {
+function tableMessage(section, text) {
   const row = document.createElement('tr');
   const cell = document.createElement('td');
-  cell.colSpan = 7;
+  cell.colSpan = $(`${section}-table`).tHead.rows[0].cells.length;
   cell.className = 'empty-row';
   cell.textContent = text;
   row.append(cell);
-  $('members-tbody').replaceChildren(row);
+  $(`${section}-tbody`).replaceChildren(row);
 }
 
-function renderMembers(members) {
-  if (!members.length) { memberTableMessage('Chưa có thành viên được đăng ký.'); return; }
-  $('members-tbody').replaceChildren();
-  members.forEach((member, index) => {
+function renderRows(section, rows) {
+  $(`${section}-tbody`).replaceChildren();
+  rows.forEach(values => {
     const row = document.createElement('tr');
-    const values = [index + 1, member.ho_ten, formatDate(member.ngay_sinh),
-      { NAM: 'Nam', NU: 'Nữ', KHAC: 'Khác' }[member.gioi_tinh] || 'Chưa cập nhật',
-      member.quan_he_chu_ho, member.so_cccd || 'Chưa cập nhật', member.so_dien_thoai || 'Chưa cập nhật'];
     values.forEach(value => {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
     });
-    $('members-tbody').append(row);
+    $(`${section}-tbody`).append(row);
   });
 }
 
-async function loadMembers() {
+function renderMembers(members) {
+  if (!members.length) { tableMessage('members', 'Chưa có thành viên được đăng ký.'); return; }
+  renderRows('members', members.map((member, index) => [index + 1, member.ho_ten, formatDate(member.ngay_sinh),
+    { NAM: 'Nam', NU: 'Nữ', KHAC: 'Khác' }[member.gioi_tinh] || 'Chưa cập nhật',
+    member.quan_he_chu_ho, member.so_cccd || 'Chưa cập nhật', member.so_dien_thoai || 'Chưa cập nhật']));
+}
+
+function renderVehicles(vehicles) {
+  if (!vehicles.length) { tableMessage('vehicles', 'Chưa có phương tiện đăng ký.'); return; }
+  const labels = { XE_MAY: 'Xe máy', O_TO: 'Ô tô', XE_DAP_DIEN: 'Xe đạp điện' };
+  renderRows('vehicles', vehicles.map((vehicle, index) => [index + 1, labels[vehicle.loai_xe],
+    vehicle.bien_so, vehicle.ten_xe || 'Chưa cập nhật', formatDate(vehicle.ngay_dang_ky)]));
+}
+
+async function loadList(section, addButtonId, getData, render) {
   if (!session?.apartment) return;
   const version = viewVersion;
   let loaded = false;
-  $('add-member').disabled = true;
-  $('retry-members').hidden = true;
-  $('members-table').setAttribute('aria-busy', 'true');
-  message('members-error', '');
-  memberTableMessage('Đang tải danh sách thành viên…');
+  $(addButtonId).disabled = true;
+  $(`retry-${section}`).hidden = true;
+  $(`${section}-table`).setAttribute('aria-busy', 'true');
+  message(`${section}-error`, '');
+  tableMessage(section, 'Đang tải dữ liệu…');
   try {
-    const members = await residentAPI.getMembers();
+    const data = await getData();
     if (version !== viewVersion) return;
-    renderMembers(members);
+    render(data);
     loaded = true;
   } catch (error) {
     if (version !== viewVersion) return;
     if (error.status === 401) showLogin(error.message);
     else {
-      message('members-error', error.message);
-      memberTableMessage('Không tải được danh sách thành viên.');
-      $('retry-members').hidden = false;
+      message(`${section}-error`, error.message);
+      tableMessage(section, 'Không tải được dữ liệu.');
+      $(`retry-${section}`).hidden = false;
     }
   } finally {
     if (version === viewVersion) {
-      $('members-table').setAttribute('aria-busy', 'false');
-      $('add-member').disabled = !loaded;
+      $(`${section}-table`).setAttribute('aria-busy', 'false');
+      $(addButtonId).disabled = !loaded;
     }
   }
+}
+
+function loadMembers() {
+  return loadList('members', 'add-member', residentAPI.getMembers, renderMembers);
+}
+
+function loadVehicles() {
+  return loadList('vehicles', 'add-vehicle', residentAPI.getVehicles, renderVehicles);
 }
 
 function setMemberSaving(busy) {
@@ -321,15 +343,65 @@ $('member-form').addEventListener('submit', async event => {
   try {
     await residentAPI.addMember(data, session.csrf_token);
     if (!session || session.user.ma_tk !== userId) return;
-    viewVersion++;
     $('member-dialog').close();
+    showResident(session);
     message('members-success', 'Đã đăng ký thành viên gia đình.');
-    await loadMembers();
   } catch (error) {
     if (error.status === 401) showLogin(error.message);
     else message('member-error', error.message);
   } finally {
     setMemberSaving(false);
+  }
+});
+
+function setVehicleSaving(busy) {
+  savingVehicle = busy;
+  $('vehicle-form').setAttribute('aria-busy', String(busy));
+  $('vehicle-form').querySelectorAll('button, input, select').forEach(field => { field.disabled = busy; });
+  $('save-vehicle').textContent = busy ? 'Đang đăng ký…' : 'Đăng ký';
+}
+
+$('retry-vehicles').addEventListener('click', loadVehicles);
+$('add-vehicle').addEventListener('click', () => {
+  if (!session?.apartment) return;
+  $('vehicle-form').reset();
+  $('vehicle-plate').setCustomValidity('');
+  message('vehicle-error', '');
+  message('vehicles-success', '');
+  $('vehicle-dialog').showModal();
+});
+document.querySelectorAll('[data-close-vehicle]').forEach(button => {
+  button.addEventListener('click', () => { if (!savingVehicle) $('vehicle-dialog').close(); });
+});
+$('vehicle-dialog').addEventListener('cancel', event => {
+  if (savingVehicle) event.preventDefault();
+});
+$('vehicle-plate').addEventListener('input', () => $('vehicle-plate').setCustomValidity(''));
+$('vehicle-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (savingVehicle || !session?.apartment) return;
+  const plate = $('vehicle-plate').value.trim().toUpperCase();
+  const canonical = plate.replace(/[ .-]/g, '');
+  const valid = /^[A-Z0-9 .-]{4,20}$/.test(plate) && /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{4,12}$/.test(canonical);
+  $('vehicle-plate').value = plate;
+  $('vehicle-plate').setCustomValidity(valid ? '' : 'Biển số cần có 4–12 chữ/số, gồm cả chữ và số.');
+  $('vehicle-name').value = $('vehicle-name').value.trim();
+  if (!$('vehicle-form').reportValidity()) return;
+  const data = Object.fromEntries(new FormData($('vehicle-form')));
+  const userId = session.user.ma_tk;
+  setVehicleSaving(true);
+  message('vehicle-error', '');
+  try {
+    await residentAPI.addVehicle(data, session.csrf_token);
+    if (!session || session.user.ma_tk !== userId) return;
+    $('vehicle-dialog').close();
+    showResident(session);
+    message('vehicles-success', 'Đã đăng ký phương tiện gửi xe.');
+  } catch (error) {
+    if (error.status === 401) showLogin(error.message);
+    else message('vehicle-error', error.message);
+  } finally {
+    setVehicleSaving(false);
   }
 });
 
