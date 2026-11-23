@@ -13,10 +13,15 @@ def get_db():
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
-def init_database():
+def init_database(force_reinit=False):
     """Khởi tạo bảng và nạp dữ liệu mẫu ban đầu nếu CSDL chưa tồn tại"""
     conn = get_db()
     cursor = conn.cursor()
+
+    if force_reinit:
+        for t in ['PHIEU_THU', 'CHI_TIET_THU', 'DOT_THU', 'KHOAN_THU', 'PHUONG_TIEN', 'TAM_TRU_TAM_VANG', 'NHAN_KHAU', 'NGUOI_DUNG', 'HO_KHAU', 'YEU_CAU_KIEN_NGHI']:
+            cursor.execute(f"DROP TABLE IF EXISTS {t}")
+        conn.commit()
 
     # 1. Bảng NGUOI_DUNG (Tài khoản cán bộ & Cư dân/Khách - RBAC)
     cursor.execute("""
@@ -103,7 +108,7 @@ def init_database():
         ma_kt INTEGER PRIMARY KEY AUTOINCREMENT,
         ten_khoan_thu TEXT NOT NULL,
         loai TEXT NOT NULL CHECK(loai IN ('BAT_BUOC', 'TU_NGUYEN', 'THU_HO')),
-        cach_tinh TEXT NOT NULL CHECK(cach_tinh IN ('THEO_DIEN_TICH', 'THEO_XE_MAY', 'THEO_O_TO', 'THEO_HO', 'NHAP_TAY')),
+        cach_tinh TEXT NOT NULL CHECK(cach_tinh IN ('THEO_DIEN_TICH', 'THEO_XE_MAY', 'THEO_O_TO', 'THEO_XE_DAP_DIEN', 'THEO_HO', 'NHAP_TAY')),
         don_gia REAL NOT NULL DEFAULT 0,
         ghi_chu TEXT,
         kich_hoat INTEGER NOT NULL DEFAULT 1
@@ -175,47 +180,9 @@ def init_database():
     )
     """)
 
-    # Tự động tạo dữ liệu mẫu cho YEU_CAU_KIEN_NGHI nếu bảng chưa có dữ liệu
-    cursor.execute("SELECT COUNT(*) as cnt FROM YEU_CAU_KIEN_NGHI")
-    if cursor.fetchone()['cnt'] == 0:
-        cursor.execute("SELECT ma_ho, so_can_ho FROM HO_KHAU WHERE so_can_ho IN ('A1205', 'B1104', 'B0402', 'A1801', 'C0502')")
-        ho_map = {r['so_can_ho']: r['ma_ho'] for r in cursor.fetchall()}
-        
-        sample_proposals = [
-            (ho_map.get('A1205', 6), 'Đề nghị thay bóng đèn chiếu sáng hành lang tầng 12 tháp A', 'SUA_CHUA',
-             'Bóng đèn hành lang ngay trước cửa phòng 1205 bị chớp tắt liên tục từ tối qua, đề nghị BQT cử kỹ thuật kiểm tra thay thế.',
-             '2026-11-15 08:30:00', 'Nguyễn Văn An', 'DA_DUYET',
-             'BQT đã tiếp nhận đề xuất và chuyển cho bộ phận kỹ thuật điện tòa nhà xử lý trong chiều nay.', '2026-11-15 09:15:00', 'Bùi Minh Tuấn (BQT)'),
-            
-            (ho_map.get('B1104', 18), 'Đăng ký cấp thêm 01 thẻ cư dân thang máy cho người thân', 'TIEN_ICH',
-             'Gia đình tôi mới có em gái chuyển lên học đại học ở cùng, xin đăng ký cấp thêm 01 thẻ từ thang máy.',
-             '2026-11-16 10:00:00', 'Trịnh Ngọc Quý', 'CHO_DUYET',
-             None, None, None),
-
-            (ho_map.get('B0402', 13), 'Kiểm tra áp lực nước sinh hoạt giờ cao điểm buổi tối', 'SUA_CHUA',
-             'Khung giờ 18h30 - 20h hàng ngày nước xả vòi sen rất yếu, mong BQT và kỹ thuật kiểm tra lại máy bơm tăng áp tầng 4.',
-             '2026-11-14 19:40:00', 'Phạm Quỳnh Nga', 'DANG_XU_LY',
-             'Tổ kỹ thuật đang đo áp lực đường ống trục đứng và bảo trì van điều áp.', '2026-11-15 08:00:00', 'Admin Hệ Thống'),
-
-            (ho_map.get('A1801', 10), 'Đề xuất bổ sung camera an ninh và ghế đá khu vực sân chơi trẻ em', 'AN_NINH',
-             'Khu vực sân chơi chung tầng 1 góc tháp A vào buổi chiều rất đông các cháu nhỏ vui chơi, đề xuất BQT lắp thêm camera và ghế nghỉ.',
-             '2026-11-10 14:20:00', 'Vương Đình Quang', 'DA_XU_LY',
-             'BQT đã hoàn thành lắp đặt camera an ninh góc sân chơi và bổ sung 2 ghế đá vào ngày 12/11/2026.', '2026-11-12 16:30:00', 'Bùi Minh Tuấn (BQT)'),
-
-            (ho_map.get('C0502', 24), 'Thắc mắc về chỉ số tiền điện thu hộ kỳ tháng 10/2026', 'THU_PHI',
-             'Chỉ số điện gia đình dùng trong tháng 10 tăng so với tháng 9, đề nghị kiểm tra lại công tơ điện tử.',
-             '2026-11-11 09:10:00', 'Lê Đức Minh', 'TU_CHOI',
-             'BQT và Kế toán đã cùng cán bộ EVN đối soát niêm chì và chỉ số công tơ điện tử, kết quả hoàn toàn trùng khớp với hóa đơn.', '2026-11-12 10:00:00', 'Kế toán Nguyễn Hồng Minh')
-        ]
-        cursor.executemany("""
-        INSERT INTO YEU_CAU_KIEN_NGHI (ma_ho, tieu_de, loai_yeu_cau, noi_dung, ngay_gui, nguoi_gui, trang_thai, phan_hoi, ngay_duyet, nguoi_duyet)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, sample_proposals)
-        conn.commit()
-
     # Kiểm tra xem đã có dữ liệu mẫu mở rộng chưa (nếu < 20 căn hộ thì nạp CSDL đầy đủ)
     cursor.execute("SELECT COUNT(*) as cnt FROM HO_KHAU")
-    if cursor.fetchone()['cnt'] < 20:
+    if force_reinit or cursor.fetchone()['cnt'] < 20:
         # Xóa sạch dữ liệu cũ theo thứ tự khóa ngoại
         for t in ['PHIEU_THU', 'CHI_TIET_THU', 'DOT_THU', 'KHOAN_THU', 'PHUONG_TIEN', 'TAM_TRU_TAM_VANG', 'NHAN_KHAU', 'NGUOI_DUNG', 'HO_KHAU']:
             cursor.execute(f"DELETE FROM {t}")
@@ -424,11 +391,12 @@ def init_database():
             (2, 'Phí quản lý vận hành', 'BAT_BUOC', 'THEO_DIEN_TICH', 7000, 'Mức áp dụng hiện hành: 7.000 đ/m2/tháng', 1),
             (3, 'Phí trông giữ xe máy', 'BAT_BUOC', 'THEO_XE_MAY', 70000, 'Đơn giá: 70.000 đ/xe máy/tháng', 1),
             (4, 'Phí trông giữ xe ô tô', 'BAT_BUOC', 'THEO_O_TO', 1200000, 'Đơn giá: 1.200.000 đ/xe ô tô/tháng', 1),
-            (5, 'Tiền điện sinh hoạt (Thu hộ)', 'THU_HO', 'NHAP_TAY', 0, 'Nhập theo hóa đơn thực tế của Điện lực EVN', 1),
-            (6, 'Tiền nước sinh hoạt (Thu hộ)', 'THU_HO', 'NHAP_TAY', 0, 'Nhập theo hóa đơn thực tế của Cty Nước sạch', 1),
-            (7, 'Quỹ Vì người nghèo', 'TU_NGUYEN', 'THEO_HO', 50000, 'Vận động ủng hộ vì người nghèo năm 2026', 1),
-            (8, 'Quỹ Đền ơn đáp nghĩa 27/7', 'TU_NGUYEN', 'THEO_HO', 50000, 'Ủng hộ tri ân ngày thương binh liệt sĩ', 1),
-            (9, 'Quỹ Tết thiếu nhi 1/6', 'TU_NGUYEN', 'THEO_HO', 100000, 'Quỹ tổ chức sự kiện thiếu nhi chung cư Blue Moon', 1)
+            (5, 'Phí trông giữ xe đạp điện', 'BAT_BUOC', 'THEO_XE_DAP_DIEN', 40000, 'Đơn giá: 40.000 đ/xe đạp điện/tháng', 1),
+            (6, 'Tiền điện sinh hoạt (Thu hộ)', 'THU_HO', 'NHAP_TAY', 0, 'Nhập theo hóa đơn thực tế của Điện lực EVN', 1),
+            (7, 'Tiền nước sinh hoạt (Thu hộ)', 'THU_HO', 'NHAP_TAY', 0, 'Nhập theo hóa đơn thực tế của Cty Nước sạch', 1),
+            (8, 'Quỹ Vì người nghèo', 'TU_NGUYEN', 'THEO_HO', 50000, 'Vận động ủng hộ vì người nghèo năm 2026', 1),
+            (9, 'Quỹ Đền ơn đáp nghĩa 27/7', 'TU_NGUYEN', 'THEO_HO', 50000, 'Ủng hộ tri ân ngày thương binh liệt sĩ', 1),
+            (10, 'Quỹ Tết thiếu nhi 1/6', 'TU_NGUYEN', 'THEO_HO', 100000, 'Quỹ tổ chức sự kiện thiếu nhi chung cư Blue Moon', 1)
         ]
         cursor.executemany("INSERT INTO KHOAN_THU (ma_kt, ten_khoan_thu, loai, cach_tinh, don_gia, ghi_chu, kich_hoat) VALUES (?, ?, ?, ?, ?, ?, ?)", fees)
 
@@ -482,16 +450,22 @@ def init_database():
                 st_oto = 'DA_NOP_DU' if da_nop_oto >= phi_oto else 'CHUA_NOP'
                 chi_tiet_records.append((2, ma_ho, 4, phi_oto, da_nop_oto, st_oto, f'Phí gửi {xe["O_TO"]} ô tô'))
 
+            phi_xdd = xe['XE_DAP_DIEN'] * 40000
+            if phi_xdd > 0:
+                da_nop_xdd = phi_xdd if is_paid_full else 0
+                st_xdd = 'DA_NOP_DU' if da_nop_xdd >= phi_xdd else 'CHUA_NOP'
+                chi_tiet_records.append((2, ma_ho, 5, phi_xdd, da_nop_xdd, st_xdd, f'Phí gửi {xe["XE_DAP_DIEN"]} xe đạp điện'))
+
             da_nop_dien = tien_dien if is_paid_full else 0
             st_dien = 'DA_NOP_DU' if da_nop_dien >= tien_dien else 'CHUA_NOP'
-            chi_tiet_records.append((2, ma_ho, 5, tien_dien, da_nop_dien, st_dien, 'Hóa đơn EVN T11'))
+            chi_tiet_records.append((2, ma_ho, 6, tien_dien, da_nop_dien, st_dien, 'Hóa đơn EVN T11'))
 
             da_nop_nuoc = tien_nuoc if is_paid_full else 0
             st_nuoc = 'DA_NOP_DU' if da_nop_nuoc >= tien_nuoc else 'CHUA_NOP'
-            chi_tiet_records.append((2, ma_ho, 6, tien_nuoc, da_nop_nuoc, st_nuoc, 'Nước sạch T11'))
+            chi_tiet_records.append((2, ma_ho, 7, tien_nuoc, da_nop_nuoc, st_nuoc, 'Nước sạch T11'))
 
             if ma_ho % 2 == 0:
-                chi_tiet_records.append((2, ma_ho, 7, 50000, 50000 if is_paid_full else 0, 'DA_NOP_DU' if is_paid_full else 'CHUA_NOP', 'Ủng hộ người nghèo'))
+                chi_tiet_records.append((2, ma_ho, 8, 50000, 50000 if is_paid_full else 0, 'DA_NOP_DU' if is_paid_full else 'CHUA_NOP', 'Ủng hộ người nghèo'))
 
         cursor.executemany("INSERT INTO CHI_TIET_THU (ma_dot, ma_ho, ma_kt, so_tien_phai_nop, so_tien_da_nop, trang_thai, ghi_chu) VALUES (?, ?, ?, ?, ?, ?, ?)", chi_tiet_records)
 
@@ -518,6 +492,41 @@ def init_database():
             ))
 
         cursor.executemany("INSERT INTO PHIEU_THU (ma_phieu, ma_ct, so_tien, ngay_nop, nguoi_nop, phuong_thuc, ma_tk_thu, ghi_chu) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", receipt_records)
+
+        # 10. Bảng YEU_CAU_KIEN_NGHI (Kiến nghị cư dân)
+        cursor.execute("SELECT ma_ho, so_can_ho FROM HO_KHAU WHERE so_can_ho IN ('A1205', 'B1104', 'B0402', 'A1801', 'C0502')")
+        ho_map = {r['so_can_ho']: r['ma_ho'] for r in cursor.fetchall()}
+        
+        sample_proposals = [
+            (ho_map.get('A1205', 6), 'Đề nghị thay bóng đèn chiếu sáng hành lang tầng 12 tháp A', 'SUA_CHUA',
+             'Bóng đèn hành lang ngay trước cửa phòng 1205 bị chớp tắt liên tục từ tối qua, đề nghị BQT cử kỹ thuật kiểm tra thay thế.',
+             '2026-11-15 08:30:00', 'Nguyễn Văn An', 'DA_DUYET',
+             'BQT đã tiếp nhận đề xuất và chuyển cho bộ phận kỹ thuật điện tòa nhà xử lý trong chiều nay.', '2026-11-15 09:15:00', 'Bùi Minh Tuấn (BQT)'),
+            
+            (ho_map.get('B1104', 18), 'Đăng ký cấp thêm 01 thẻ cư dân thang máy cho người thân', 'TIEN_ICH',
+             'Gia đình tôi mới có em gái chuyển lên học đại học ở cùng, xin đăng ký cấp thêm 01 thẻ từ thang máy.',
+             '2026-11-16 10:00:00', 'Trịnh Ngọc Quý', 'CHO_DUYET',
+             None, None, None),
+
+            (ho_map.get('B0402', 13), 'Kiểm tra áp lực nước sinh hoạt giờ cao điểm buổi tối', 'SUA_CHUA',
+             'Khung giờ 18h30 - 20h hàng ngày nước xả vòi sen rất yếu, mong BQT và kỹ thuật kiểm tra lại máy bơm tăng áp tầng 4.',
+             '2026-11-14 19:40:00', 'Phạm Quỳnh Nga', 'DANG_XU_LY',
+             'Tổ kỹ thuật đang đo áp lực đường ống trục đứng và bảo trì van điều áp.', '2026-11-15 08:00:00', 'Admin Hệ Thống'),
+
+            (ho_map.get('A1801', 10), 'Đề xuất bổ sung camera an ninh và ghế đá khu vực sân chơi trẻ em', 'AN_NINH',
+             'Khu vực sân chơi chung tầng 1 góc tháp A vào buổi chiều rất đông các cháu nhỏ vui chơi, đề xuất BQT lắp thêm camera và ghế nghỉ.',
+             '2026-11-10 14:20:00', 'Vương Đình Quang', 'DA_XU_LY',
+             'BQT đã hoàn thành lắp đặt camera an ninh góc sân chơi và bổ sung 2 ghế đá vào ngày 12/11/2026.', '2026-11-12 16:30:00', 'Bùi Minh Tuấn (BQT)'),
+
+            (ho_map.get('C0502', 24), 'Thắc mắc về chỉ số tiền điện thu hộ kỳ tháng 10/2026', 'THU_PHI',
+             'Chỉ số điện gia đình dùng trong tháng 10 tăng so với tháng 9, đề nghị kiểm tra lại công tơ điện tử.',
+             '2026-11-11 09:10:00', 'Lê Đức Minh', 'TU_CHOI',
+             'BQT và Kế toán đã cùng cán bộ EVN đối soát niêm chì và chỉ số công tơ điện tử, kết quả hoàn toàn trùng khớp với hóa đơn.', '2026-11-12 10:00:00', 'Kế toán Nguyễn Hồng Minh')
+        ]
+        cursor.executemany("""
+        INSERT INTO YEU_CAU_KIEN_NGHI (ma_ho, tieu_de, loai_yeu_cau, noi_dung, ngay_gui, nguoi_gui, trang_thai, phan_hoi, ngay_duyet, nguoi_duyet)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, sample_proposals)
 
         conn.commit()
         print("[OK] Đã tự động khởi tạo cơ sở dữ liệu mở rộng Blue Moon (29 căn hộ, 80 cư dân, 49 xe)!")

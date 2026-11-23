@@ -83,7 +83,7 @@ def create_period(handler, body):
     existing = cursor.execute("SELECT ma_dot FROM DOT_THU WHERE thang_nam = ?", (thang_nam,)).fetchone()
     if existing:
         conn.close()
-        send_json(handler, {"success": False, "message": f"Đợt thu cho kỳ {thang_nam} đã tồn tại! Vui lòng chọn kỳ khác."}, 400)
+        send_json(handler, {"success": False, "message": f"Đợt thu cho kỳ {thang_nam} đã tồn tại! Vui lòng chọn kỳ khác."}, 409)
         return
 
     # Tạo đợt thu mới
@@ -112,36 +112,45 @@ def create_period(handler, body):
         dien_tich = apt['dien_tich']
         ngay_chuyen_den_str = apt['ngay_chuyen_den']
 
-        # Tính hệ số số ngày ở trong tháng theo yêu cầu CR-003
+        # Tính hệ số số ngày ở trong tháng theo yêu cầu CR-003 (Quy ước Tháng tài chính 30 ngày)
         ratio_days = 1.0
         ratio_note = ""
         if ngay_chuyen_den_str:
             try:
                 move_date = datetime.strptime(ngay_chuyen_den_str, "%Y-%m-%d").date()
                 if move_date.year == year and move_date.month == month:
-                    actual_days = max(1, days_in_month - move_date.day + 1)
-                    ratio_days = actual_days / days_in_month
-                    ratio_note = f" (Áp dụng CR-003: Ở {actual_days}/30 ngày)"
+                    d = move_date.day
+                    if d > 1:
+                        # BR-08 / RULE-02: Số ngày = min(30, max(1, 30 - D + 1)), Hệ số = Số ngày / 30
+                        actual_days = min(30, max(1, 30 - d + 1))
+                        ratio_days = actual_days / 30.0
+                        ratio_note = f" (Áp dụng CR-003: Ở {actual_days}/30 ngày)"
+                    else:
+                        ratio_days = 1.0
             except Exception:
                 ratio_days = 1.0
 
         # Lấy số lượng xe của hộ
         so_xe_may = cursor.execute("SELECT COUNT(*) AS c FROM PHUONG_TIEN WHERE ma_ho = ? AND loai_xe = 'XE_MAY'", (ma_ho,)).fetchone()['c']
         so_o_to = cursor.execute("SELECT COUNT(*) AS c FROM PHUONG_TIEN WHERE ma_ho = ? AND loai_xe = 'O_TO'", (ma_ho,)).fetchone()['c']
+        so_xe_dap_dien = cursor.execute("SELECT COUNT(*) AS c FROM PHUONG_TIEN WHERE ma_ho = ? AND loai_xe = 'XE_DAP_DIEN'", (ma_ho,)).fetchone()['c']
 
         for f in fees:
             cach_tinh = f['cach_tinh']
             don_gia = f['don_gia']
-            so_tien = 0.0
+            so_tien = 0
 
             if cach_tinh == 'THEO_DIEN_TICH':
-                so_tien = round(don_gia * dien_tich * ratio_days)
+                # RULE-01: Làm tròn đến 100 VNĐ
+                so_tien = int(round((dien_tich * don_gia * ratio_days) / 100.0) * 100)
             elif cach_tinh == 'THEO_XE_MAY':
-                so_tien = don_gia * so_xe_may
+                so_tien = int(don_gia * so_xe_may)
             elif cach_tinh == 'THEO_O_TO':
-                so_tien = don_gia * so_o_to
+                so_tien = int(don_gia * so_o_to)
+            elif cach_tinh == 'THEO_XE_DAP_DIEN':
+                so_tien = int(don_gia * so_xe_dap_dien)
             elif cach_tinh == 'THEO_HO':
-                so_tien = don_gia
+                so_tien = int(don_gia)
             elif cach_tinh == 'NHAP_TAY':
                 # Tiền điện nước thu hộ sẽ nhập sau ở UC08
                 so_tien = 0
@@ -168,37 +177,68 @@ def create_period(handler, body):
 # UC08: NHẬP TIỀN ĐIỆN, NƯỚC THU HỘ
 # ====================================================================
 def update_utility_bills(handler, body):
-    """Nhập số tiền điện, nước thực tế theo hóa đơn (POST /api/utility-bills)"""
+    """Nhập số tiền điện, nước thực tế theo hóa đơn (POST, PUT /api/utility-bills)"""
     ma_dot = body.get('ma_dot')
     ma_ho = body.get('ma_ho')
     ma_kt = body.get('ma_kt')
-    so_tien = float(body.get('so_tien', 0))
+    try:
+        so_tien = float(body.get('so_tien', 0))
+    except (ValueError, TypeError):
+        send_json(handler, {"success": False, "message": "Số tiền hóa đơn không hợp lệ!"}, 400)
+        return
     ghi_chu = body.get('ghi_chu', '')
 
     if not ma_dot or not ma_ho or not ma_kt:
         send_json(handler, {"success": False, "message": "Thiếu thông tin đợt thu, căn hộ hoặc loại tiền thu hộ!"}, 400)
         return
 
+    if so_tien < 0:
+        send_json(handler, {"success": False, "message": "Số tiền hóa đơn không được âm!"}, 400)
+        return
+
     conn = get_db()
     cursor = conn.cursor()
+
+    # Kiểm tra trạng thái đợt thu
+    dot = cursor.execute("SELECT trang_thai FROM DOT_THU WHERE ma_dot = ?", (ma_dot,)).fetchone()
+    if not dot:
+        conn.close()
+        send_json(handler, {"success": False, "message": "Đợt thu không tồn tại!"}, 404)
+        return
+    if dot['trang_thai'] == 'DA_KHOA':
+        conn.close()
+        send_json(handler, {"success": False, "message": "Đợt thu đã khóa ('DA_KHOA'), không thể cập nhật hóa đơn!"}, 400)
+        return
 
     existing = cursor.execute("""
     SELECT ma_ct, so_tien_da_nop FROM CHI_TIET_THU WHERE ma_dot = ? AND ma_ho = ? AND ma_kt = ?
     """, (ma_dot, ma_ho, ma_kt)).fetchone()
 
+    so_tien_int = int(round(so_tien))
+
     if existing:
         da_nop = existing['so_tien_da_nop']
-        trang_thai = 'DA_NOP_DU' if da_nop >= so_tien else ('NOP_THIEU' if da_nop > 0 else 'CHUA_NOP')
+        # BR-09: Bất biến công nợ: so_tien_phai_nop_moi >= so_tien_da_nop
+        if so_tien_int < da_nop:
+            conn.close()
+            send_json(handler, {
+                "success": False,
+                "error_code": "ERR_UTILITY_LESS_THAN_PAID",
+                "message": f"Số tiền mới ({so_tien_int:,} đ) không được nhỏ hơn số tiền hộ dân đã thanh toán ({int(da_nop):,} đ)!"
+            }, 409)
+            return
+
+        trang_thai = 'DA_NOP_DU' if da_nop >= so_tien_int else ('NOP_THIEU' if da_nop > 0 else 'CHUA_NOP')
         cursor.execute("""
         UPDATE CHI_TIET_THU 
         SET so_tien_phai_nop = ?, trang_thai = ?, ghi_chu = ?
         WHERE ma_ct = ?
-        """, (so_tien, trang_thai, ghi_chu, existing['ma_ct']))
+        """, (so_tien_int, trang_thai, ghi_chu, existing['ma_ct']))
     else:
         cursor.execute("""
         INSERT INTO CHI_TIET_THU (ma_dot, ma_ho, ma_kt, so_tien_phai_nop, so_tien_da_nop, trang_thai, ghi_chu)
         VALUES (?, ?, ?, ?, 0, 'CHUA_NOP', ?)
-        """, (ma_dot, ma_ho, ma_kt, so_tien, ghi_chu))
+        """, (ma_dot, ma_ho, ma_kt, so_tien_int, ghi_chu))
 
     conn.commit()
     conn.close()
@@ -258,7 +298,11 @@ def collect_fee(handler, body):
     Ghi nhận nộp phí, trừ công nợ và sinh mã phiếu thu in laser (POST /api/collect-fee)
     """
     ma_ct = body.get('ma_ct')
-    so_tien_nop = float(body.get('so_tien', 0))
+    try:
+        so_tien_nop = float(body.get('so_tien', 0))
+    except (ValueError, TypeError):
+        send_json(handler, {"success": False, "message": "Số tiền nộp không hợp lệ!"}, 400)
+        return
     nguoi_nop = body.get('nguoi_nop', '').strip()
     phuong_thuc = body.get('phuong_thuc', 'TIEN_MAT')
     ma_tk_thu = body.get('ma_tk_thu', 1)
@@ -267,6 +311,8 @@ def collect_fee(handler, body):
     if not ma_ct or so_tien_nop <= 0 or not nguoi_nop:
         send_json(handler, {"success": False, "message": "Vui lòng nhập đầy đủ khoản thu, người nộp và số tiền > 0!"}, 400)
         return
+
+    so_tien_nop_int = int(round(so_tien_nop))
 
     conn = get_db()
     cursor = conn.cursor()
@@ -279,8 +325,30 @@ def collect_fee(handler, body):
 
     phai_nop = ct['so_tien_phai_nop']
     da_nop_cu = ct['so_tien_da_nop']
-    da_nop_moi = da_nop_cu + so_tien_nop
+    con_no = phai_nop - da_nop_cu
 
+    # BR-10 / RULE-04:
+    # 1. Chặn nếu khoản thu đã được thanh toán đủ
+    if ct['trang_thai'] == 'DA_NOP_DU' or con_no <= 0:
+        conn.close()
+        send_json(handler, {
+            "success": False,
+            "error_code": "ERR_ALREADY_PAID",
+            "message": "Khoản thu này đã được nộp đủ trước đó!"
+        }, 409)
+        return
+
+    # 2. Chặn thu vượt nợ
+    if so_tien_nop_int > con_no:
+        conn.close()
+        send_json(handler, {
+            "success": False,
+            "error_code": "ERR_EXCEED_DEBT",
+            "message": f"Số tiền nộp ({so_tien_nop_int:,} đ) vượt quá số tiền còn nợ ({int(con_no):,} đ)!"
+        }, 400)
+        return
+
+    da_nop_moi = da_nop_cu + so_tien_nop_int
     if da_nop_moi >= phai_nop:
         trang_thai_moi = 'DA_NOP_DU'
     elif da_nop_moi > 0:
@@ -291,11 +359,15 @@ def collect_fee(handler, body):
     today_str = datetime.now().strftime("%Y%m%d")
     random_seq = int(datetime.now().timestamp() * 1000) % 10000
     ma_phieu = f"PT-{today_str}-{random_seq:04d}"
+    # Đảm bảo mã phiếu thu duy nhất
+    while cursor.execute("SELECT 1 FROM PHIEU_THU WHERE ma_phieu = ?", (ma_phieu,)).fetchone():
+        random_seq = (random_seq + 1) % 10000
+        ma_phieu = f"PT-{today_str}-{random_seq:04d}"
 
     cursor.execute("""
     INSERT INTO PHIEU_THU (ma_phieu, ma_ct, so_tien, nguoi_nop, phuong_thuc, ma_tk_thu, ghi_chu)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (ma_phieu, ma_ct, so_tien_nop, nguoi_nop, phuong_thuc, ma_tk_thu, ghi_chu))
+    """, (ma_phieu, ma_ct, so_tien_nop_int, nguoi_nop, phuong_thuc, ma_tk_thu, ghi_chu))
 
     cursor.execute("""
     UPDATE CHI_TIET_THU
