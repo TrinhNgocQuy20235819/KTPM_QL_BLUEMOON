@@ -86,10 +86,10 @@
                     <span>Duyệt Đề Xuất & Kiến Nghị</span>
                 </a>
 
-                <div class="menu-category" data-roles="ADMIN">QUẢN TRỊ HỆ THỐNG</div>
-                <a class="nav-item" data-tab="tab-users" data-roles="ADMIN">
+                <div class="menu-category" data-roles="ADMIN,BAN_QUAN_TRI">QUẢN TRỊ HỆ THỐNG</div>
+                <a class="nav-item" data-tab="tab-users" data-roles="ADMIN,BAN_QUAN_TRI">
                     <span class="icon">🛡️</span>
-                    <span>Phân quyền cán bộ (UC11)</span>
+                    <span>Tài khoản & Duyệt Chủ hộ (UC11)</span>
                 </a>
                 <a class="nav-item" data-tab="tab-system" data-roles="ADMIN">
                     <span class="icon">💾</span>
@@ -260,7 +260,7 @@
                                     <span class="search-icon">🔍</span>
                                     <input type="text" id="search-apartment" placeholder="Tìm theo số căn, chủ hộ...">
                                 </div>
-                                <button class="btn btn-primary" id="btn-add-apartment" data-roles="ADMIN,BAN_QUAN_TRI">+ Thêm căn hộ mới</button>
+                                <button class="btn btn-primary" id="btn-add-apartment" data-roles="BAN_QUAN_TRI">+ Thêm căn hộ mới</button>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -296,7 +296,7 @@
                                     <span class="search-icon">🔍</span>
                                     <input type="text" id="search-resident" placeholder="Tìm họ tên, số CCCD, căn hộ...">
                                 </div>
-                                <button class="btn btn-primary" id="btn-add-resident" data-roles="ADMIN,BAN_QUAN_TRI">+ Khai báo cư dân mới</button>
+                                <button class="btn btn-primary" id="btn-add-resident" data-roles="BAN_QUAN_TRI">+ Khai báo cư dân mới</button>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -361,7 +361,7 @@
                                     <span class="search-icon">🔍</span>
                                     <input type="text" id="search-vehicle" placeholder="Tìm biển số, số căn...">
                                 </div>
-                                <button class="btn btn-primary" id="btn-add-vehicle" data-roles="ADMIN,BAN_QUAN_TRI">+ Đăng ký gửi xe mới</button>
+                                <button class="btn btn-primary" id="btn-add-vehicle" data-roles="BAN_QUAN_TRI">+ Đăng ký gửi xe mới</button>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -391,7 +391,7 @@
                         <div class="panel-header">
                             <div class="panel-title">🏷️ Cấu Hình Danh Mục Khoản Thu & Đơn Giá Động</div>
                             <div class="panel-actions">
-                                <button class="btn btn-primary" id="btn-add-fee" data-roles="ADMIN,BAN_QUAN_TRI">+ Thêm loại khoản thu</button>
+                                <button class="btn btn-primary" id="btn-add-fee" data-roles="BAN_QUAN_TRI">+ Thêm loại khoản thu</button>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -405,6 +405,7 @@
                                         <th>Đơn Giá Quy Định</th>
                                         <th>Ghi Chú</th>
                                         <th>Trạng Thái</th>
+                                        <th>Thao Tác</th>
                                     </tr>
                                 </thead>
                                 <tbody id="fees-tbody">
@@ -594,9 +595,9 @@
                 <section class="tab-pane" id="tab-users">
                     <div class="panel-card">
                         <div class="panel-header">
-                            <div class="panel-title">🛡️ Quản Lý Cán Bộ & Phân Quyền Vai Trò (RBAC)</div>
+                            <div class="panel-title">🛡️ Quản Lý Tài Khoản, Duyệt Chủ Hộ & Phân Quyền (UC11)</div>
                             <div class="panel-actions">
-                                <button class="btn btn-primary" id="btn-add-user">+ Cấp tài khoản mới</button>
+                                <button class="btn btn-primary" id="btn-add-user" data-roles="ADMIN">+ Cấp tài khoản cán bộ mới</button>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -628,9 +629,9 @@
                         </div>
                         <div style="padding: 28px; max-width: 680px;">
                             <div style="margin-bottom: 24px;">
-                                <h4 style="font-weight: 600; margin-bottom: 8px;">1. Sao lưu dữ liệu dự phòng (Backup)</h4>
+                                <h4 style="font-weight: 600; margin-bottom: 8px;">1. Sao lưu dữ liệu dự phòng (Backup 10 Bảng)</h4>
                                 <p style="color: var(--text-secondary); font-size: 13.5px; margin-bottom: 12px;">
-                                    Tải về toàn bộ cơ sở dữ liệu hệ thống (9 bảng thực thể) dưới dạng tệp tin JSON an toàn.
+                                    Tải về toàn bộ cơ sở dữ liệu hệ thống (đầy đủ 10 bảng thực thể chuẩn 3NF) dưới dạng tệp tin JSON UTF-8 an toàn.
                                 </p>
                                 <button class="btn btn-primary" id="btn-download-backup">📥 Tải tệp sao lưu CSDL (JSON)</button>
                             </div>
@@ -1029,6 +1030,67 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeModal('modal-vehicle')">Hủy bỏ</button>
                 <button class="btn btn-primary" id="btn-save-vehicle">Lưu Phương Tiện</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3B: THÊM / CẬP NHẬT DANH MỤC KHOẢN THU (UC06) -->
+    <div class="modal-backdrop" id="modal-fee">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modal-fee-title">Cấu Hình Khoản Thu & Đơn Giá (UC06)</h3>
+                <button class="modal-close" onclick="closeModal('modal-fee')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="form-fee">
+                    <input type="hidden" name="ma_kt" id="fee-ma-kt">
+                    <div class="form-group">
+                        <label class="form-label">Tên khoản thu *</label>
+                        <input type="text" class="form-control" name="ten_khoan_thu" id="fee-ten-kt" placeholder="Ví dụ: Phí bảo trì định kỳ" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Phân loại *</label>
+                            <select class="form-control" name="loai" id="fee-loai">
+                                <option value="BAT_BUOC">Bắt buộc</option>
+                                <option value="THU_HO">Thu hộ</option>
+                                <option value="TU_NGUYEN">Tự nguyện</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Cách tính tự động *</label>
+                            <select class="form-control" name="cach_tinh" id="fee-cach-tinh">
+                                <option value="THEO_DIEN_TICH">Theo diện tích (m²)</option>
+                                <option value="THEO_XE_MAY">Theo số xe máy</option>
+                                <option value="THEO_O_TO">Theo số ô tô</option>
+                                <option value="THEO_XE_DAP_DIEN">Theo số xe đạp điện</option>
+                                <option value="THEO_HO">Theo định mức hộ</option>
+                                <option value="NHAP_TAY">Nhập hóa đơn thực tế</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Đơn giá quy định (Số nguyên VNĐ) *</label>
+                            <input type="number" min="0" step="100" class="form-control" name="don_gia" id="fee-don-gia" value="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Trạng thái áp dụng</label>
+                            <select class="form-control" name="trang_thai" id="fee-trang-thai">
+                                <option value="DANG_AP_DUNG">Đang áp dụng</option>
+                                <option value="NGUNG_AP_DUNG">Ngừng áp dụng</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Ghi chú / Quy định</label>
+                        <input type="text" class="form-control" name="ghi_chu" id="fee-ghi-chu" placeholder="Ghi chú căn cứ thu phí...">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modal-fee')">Hủy bỏ</button>
+                <button class="btn btn-primary" id="btn-save-fee">Lưu Khoản Thu</button>
             </div>
         </div>
     </div>
@@ -1557,12 +1619,12 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Số CCCD / Định danh cá nhân (12 chữ số)</label>
-                        <input type="text" class="form-control" id="reg-cccd" placeholder="001090xxxxxx">
+                        <label class="form-label">Số CCCD / Định danh cá nhân Chủ hộ (12 chữ số) *</label>
+                        <input type="text" class="form-control" id="reg-cccd" placeholder="Nhập đúng số CCCD của Chủ hộ đã đăng ký với BQT" required>
                     </div>
 
                     <div style="background: var(--bg-subtle); padding: 12px 14px; border-radius: var(--radius-md); font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px; border-left: 3px solid var(--primary);">
-                        ℹ️ <strong>Quy định bảo mật:</strong> Sau khi đăng ký thành công, tài khoản sẽ được cấp quyền <strong>CƯ DÂN</strong>. Bạn chỉ có quyền xem thông tin căn hộ, xe cộ, thành viên gia đình mình, đóng tiền qua VietQR 24/7 và tải biên lai.
+                        ℹ️ <strong>Quy định BR-16:</strong> Chỉ <strong>Chủ hộ chính thức</strong> có số CCCD khớp với hồ sơ Ban Quản Trị mới được đăng ký tài khoản đại diện cho căn hộ. Tài khoản mới sẽ ở trạng thái <strong>CHỜ DUYỆT (CHO_DUYET)</strong> cho đến khi BQT hoặc Admin phê duyệt kích hoạt.
                     </div>
 
                     <button type="submit" class="btn btn-success btn-block btn-lg" id="btn-submit-register" style="width: 100%;">

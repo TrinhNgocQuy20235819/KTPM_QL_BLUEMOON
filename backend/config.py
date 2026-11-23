@@ -16,4 +16,6 @@ if sys.platform == "win32":
 PORT = 8000
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_FILE = os.path.join(BASE_DIR, "database.db")
+DB_PATH = DB_FILE
 STATIC_DIR = os.path.join(BASE_DIR, "public")
+PUBLIC_DIR = STATIC_DIR

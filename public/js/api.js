@@ -2,238 +2,247 @@
  * ====================================================================
  * DỰ ÁN QUẢN LÝ THU PHÍ CHUNG CƯ BLUE MOON (BMFM)
  * File: api.js
- * Mô tả: Lớp trừu tượng giao tiếp với REST API Backend (server.py)
- *        Sử dụng Fetch API chuẩn với cú pháp Async/Await hiện đại
+ * Mô tả: Lớp giao tiếp HTTP RESTful API giữa Frontend và Backend Python
+ *        Tự động đính kèm Bearer Token xác thực phiên và X-User-Role.
  * ====================================================================
  */
 
-const API_BASE_URL = window.location.origin;
+const API_BASE = '';
 
-const API = {
-    /**
-     * Hàm gọi HTTP chung có xử lý lỗi tự động
-     */
-    async request(endpoint, options = {}) {
-        const url = `${API_BASE_URL}${endpoint}`;
-        let userRole = '';
-        try {
-            const u = JSON.parse(localStorage.getItem('bmfm_user') || '{}');
-            userRole = u.vai_tro || u.role || '';
-        } catch(e) {}
-
-        const headers = {
-            'Content-Type': 'application/json',
-            ...(userRole ? { 'X-User-Role': userRole } : {}),
-            ...(options.headers || {})
-        };
-
-        try {
-            const response = await fetch(url, { ...options, headers });
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.message || `Lỗi máy chủ (${response.status})`);
+/**
+ * Hàm bọc Fetch API chuẩn, tự động đính kèm Header Authorization: Bearer <token>
+ * và xử lý lỗi HTTP trả về từ Server.
+ */
+async function apiRequest(endpoint, options = {}) {
+    let currentRole = 'KE_TOAN';
+    let token = '';
+    try {
+        if (typeof state !== 'undefined' && state.currentUser) {
+            currentRole = state.currentUser.vai_tro || state.currentUser.role || 'KE_TOAN';
+        } else {
+            const saved = localStorage.getItem('bmfm_user');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                currentRole = parsed.vai_tro || parsed.role || 'KE_TOAN';
             }
-            return data;
-        } catch (error) {
-            console.error(`[API Error] ${endpoint}:`, error);
-            throw error;
         }
-    },
+        token = localStorage.getItem('bmfm_token') || '';
+    } catch (e) {}
 
-    // ----------------------------------------------------------------
-    // 1. XÁC THỰC & ĐĂNG NHẬP (UC01)
-    // ----------------------------------------------------------------
+    const defaultHeaders = {
+        'Content-Type': 'application/json',
+        'X-User-Role': currentRole
+    };
+    if (token) {
+        defaultHeaders['Authorization'] = `Bearer ${token}`;
+    }
+
+    const config = {
+        ...options,
+        headers: {
+            ...defaultHeaders,
+            ...(options.headers || {})
+        }
+    };
+
+    try {
+        const response = await fetch(`${API_BASE}${endpoint}`, config);
+        const data = await response.json();
+        if (!response.ok || data.success === false) {
+            const err = new Error(data.message || `Lỗi máy chủ HTTP ${response.status}`);
+            err.status = response.status;
+            err.error_code = data.error_code;
+            throw err;
+        }
+        return data;
+    } catch (error) {
+        console.error(`[API Error] ${endpoint}:`, error);
+        throw error;
+    }
+}
+
+/**
+ * Đối tượng API gom nhóm toàn bộ 14 Use-Case chuẩn Mục 5.3 Đặc tả SRS
+ */
+const API = {
+    // UC01: Đăng nhập & Đăng ký Chủ hộ (BR-01, BR-02, BR-16)
     auth: {
-        login: (username, password) => 
-            API.request('/api/auth/login', {
-                method: 'POST',
-                body: JSON.stringify({ username, password })
-            }),
-        register: (data) =>
-            API.request('/api/auth/register', {
-                method: 'POST',
-                body: JSON.stringify(data)
-            })
+        login: (username, password) => apiRequest('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ username, password })
+        }),
+        register: (data) => apiRequest('/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        })
     },
 
-    // ----------------------------------------------------------------
-    // 2. QUẢN LÝ CĂN HỘ / HỘ KHẨU (UC02)
-    // ----------------------------------------------------------------
+    // UC02: Quản lý Hộ khẩu / Căn hộ (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
     apartments: {
-        getAll: () => API.request('/api/apartments'),
-        create: (data) => API.request('/api/apartments', {
+        getAll: () => apiRequest('/api/apartments'),
+        create: (data) => apiRequest('/api/apartments', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        delete: (id) => API.request(`/api/apartments/${id}`, {
+        update: (id, data) => apiRequest(`/api/apartments/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        }),
+        delete: (id) => apiRequest(`/api/apartments/${id}`, {
             method: 'DELETE'
         })
     },
 
-    // ----------------------------------------------------------------
-    // 3. QUẢN LÝ NHÂN KHẨU / CƯ DÂN (UC03)
-    // ----------------------------------------------------------------
+    // UC03: Quản lý Nhân khẩu / Cư dân (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
     residents: {
-        getAll: (ma_ho = null) => {
-            const query = ma_ho ? `?ma_ho=${ma_ho}` : '';
-            return API.request(`/api/residents${query}`);
-        },
-        create: (data) => API.request('/api/residents', {
+        getAll: (maHo = '') => apiRequest(`/api/residents${maHo ? `?ma_ho=${maHo}` : ''}`),
+        create: (data) => apiRequest('/api/residents', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        delete: (id) => API.request(`/api/residents/${id}`, {
+        update: (id, data) => apiRequest(`/api/residents/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        }),
+        delete: (id) => apiRequest(`/api/residents/${id}`, {
             method: 'DELETE'
         })
     },
 
-    // ----------------------------------------------------------------
-    // 4. QUẢN LÝ TẠM TRÚ, TẠM VẮNG (UC04)
-    // ----------------------------------------------------------------
+    // UC04: Quản lý Tạm trú / Tạm vắng (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
     temporary: {
-        getAll: () => API.request('/api/temporary-residence'),
-        create: (data) => API.request('/api/temporary-residence', {
+        getAll: () => apiRequest('/api/temporary-residence'),
+        create: (data) => apiRequest('/api/temporary-residence', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        delete: (id) => API.request(`/api/temporary-residence/${id}`, {
+        update: (id, data) => apiRequest(`/api/temporary-residence/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        }),
+        delete: (id) => apiRequest(`/api/temporary-residence/${id}`, {
             method: 'DELETE'
         })
     },
 
-    // ----------------------------------------------------------------
-    // 5. QUẢN LÝ PHƯƠNG TIỆN GỬI XE (UC05)
-    // ----------------------------------------------------------------
+    // UC05: Quản lý Phương tiện gửi xe (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
     vehicles: {
-        getAll: () => API.request('/api/vehicles'),
-        create: (data) => API.request('/api/vehicles', {
+        getAll: () => apiRequest('/api/vehicles'),
+        create: (data) => apiRequest('/api/vehicles', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        delete: (id) => API.request(`/api/vehicles/${id}`, {
+        update: (id, data) => apiRequest(`/api/vehicles/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        }),
+        delete: (id) => apiRequest(`/api/vehicles/${id}`, {
             method: 'DELETE'
         })
     },
 
-    // ----------------------------------------------------------------
-    // 6. QUẢN LÝ DANH MỤC KHOẢN THU (UC06)
-    // ----------------------------------------------------------------
+    // UC06: Quản lý Danh mục Khoản thu & Đơn giá động (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
     fees: {
-        getAll: () => API.request('/api/fees'),
-        create: (data) => API.request('/api/fees', {
+        getAll: () => apiRequest('/api/fees'),
+        create: (data) => apiRequest('/api/fees', {
             method: 'POST',
             body: JSON.stringify(data)
+        }),
+        update: (id, data) => apiRequest(`/api/fees/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        }),
+        delete: (id) => apiRequest(`/api/fees/${id}`, {
+            method: 'DELETE'
         })
     },
 
-    // ----------------------------------------------------------------
-    // 7. LẬP ĐỢT THU PHÍ ĐỊNH KỲ (UC07 + CR-003)
-    // ----------------------------------------------------------------
+    // UC07: Lập đợt thu phí định kỳ & Tính phí tự động (CR-003)
     periods: {
-        getAll: () => API.request('/api/periods'),
-        create: (data) => API.request('/api/periods', {
+        getAll: () => apiRequest('/api/periods'),
+        create: (data) => apiRequest('/api/periods', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        getDetails: (ma_dot, so_can_ho = '') => {
-            const query = so_can_ho ? `?so_can_ho=${encodeURIComponent(so_can_ho)}` : '';
-            return API.request(`/api/periods/${ma_dot}/details${query}`);
-        }
+        getDetails: (maDot) => apiRequest(`/api/periods/${maDot}/details`)
     },
 
-    // ----------------------------------------------------------------
-    // 8. NHẬP TIỀN ĐIỆN NƯỚC THU HỘ (UC08)
-    // ----------------------------------------------------------------
+    // UC08: Nhập hóa đơn Điện, Nước thu hộ (BR-09)
     utility: {
-        save: (data) => API.request('/api/utility-bills', {
-            method: 'POST',
+        save: (data) => apiRequest('/api/utility-bills', {
+            method: 'PUT',
             body: JSON.stringify(data)
         })
     },
 
-    // ----------------------------------------------------------------
-    // 9. THU PHÍ & TRA CỨU CÔNG NỢ & XUẤT BIÊN LAI (UC09)
-    // ----------------------------------------------------------------
+    // UC09: Tra cứu công nợ, Thu phí tại quầy & Xuất biên lai in laser
     collection: {
-        getDebt: (so_can_ho, ma_dot = '') => {
-            const query = `?so_can_ho=${encodeURIComponent(so_can_ho)}${ma_dot ? `&ma_dot=${ma_dot}` : ''}`;
-            return API.request(`/api/household-debt${query}`);
-        },
-        collect: (data) => API.request('/api/collect-fee', {
+        getDebt: (soCanHo) => apiRequest(`/api/household-debt?so_can_ho=${encodeURIComponent(soCanHo)}`),
+        collect: (data) => apiRequest('/api/collect-fee', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        getReceipts: () => API.request('/api/receipts')
+        getReceipts: () => apiRequest('/api/receipts')
     },
 
-    // ----------------------------------------------------------------
-    // 10. THỐNG KÊ & BÁO CÁO (UC10)
-    // ----------------------------------------------------------------
+    // UC10: Thống kê báo cáo & Biểu đồ doanh thu
     statistics: {
-        getOverview: () => API.request('/api/statistics')
+        getOverview: () => apiRequest('/api/statistics')
     },
 
-    // ----------------------------------------------------------------
-    // 11. TÀI KHOẢN & PHÂN QUYỀN (UC11)
-    // ----------------------------------------------------------------
+    // UC11: Quản lý tài khoản, Phê duyệt Chủ hộ & Phân quyền (RBAC)
     users: {
-        getAll: () => API.request('/api/users'),
-        create: (data) => API.request('/api/users', {
+        getAll: () => apiRequest('/api/users'),
+        create: (data) => apiRequest('/api/users', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        toggleStatus: (id) => API.request(`/api/users/${id}/toggle`, {
+        approve: (id) => apiRequest(`/api/users/${id}/approve`, {
+            method: 'PUT'
+        }),
+        toggleStatus: (id) => apiRequest(`/api/users/${id}/toggle`, {
             method: 'PUT'
         })
     },
 
-    // ----------------------------------------------------------------
-    // 12. SAO LƯU & PHỤC HỒI CSDL (UC12)
-    // ----------------------------------------------------------------
+    // UC12: Sao lưu & Phục hồi CSDL 2 giai đoạn (Two-Phase Atomic Restore)
     system: {
-        backup: () => API.request('/api/backup'),
-        restore: (data) => API.request('/api/restore', {
+        backup: () => apiRequest('/api/backup'),
+        restore: (backupJson) => apiRequest('/api/restore', {
             method: 'POST',
-            body: JSON.stringify(data)
+            body: JSON.stringify(backupJson)
         })
     },
 
-    // ----------------------------------------------------------------
-    // 13. CỔNG THÔNG TIN CƯ DÂN & ĐÓNG TIỀN ONLINE (VAI TRÒ KHÁCH/CHỦ HỘ)
-    // ----------------------------------------------------------------
+    // UC13: Cổng thông tin dành cho Cư dân & Thanh toán Online VietQR
     resident: {
-        getPortal: (ma_ho = 1) => API.request(`/api/resident/portal?ma_ho=${ma_ho}`),
-        payOnline: (data) => API.request('/api/resident/pay-online', {
+        getPortal: (maHo = '') => apiRequest(`/api/resident/portal${maHo ? `?ma_ho=${maHo}` : ''}`),
+        payOnline: (data) => apiRequest('/api/resident/pay-online', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        addMember: (data) => API.request('/api/resident/members', {
+        updateApartment: (data) => apiRequest('/api/resident/apartment', {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        }),
+        addMember: (data) => apiRequest('/api/resident/members', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        addVehicle: (data) => API.request('/api/resident/vehicles', {
-            method: 'POST',
-            body: JSON.stringify(data)
-        }),
-        updateApartment: (data) => API.request('/api/resident/apartment', {
+        addVehicle: (data) => apiRequest('/api/resident/vehicles', {
             method: 'POST',
             body: JSON.stringify(data)
         })
     },
 
-    // ----------------------------------------------------------------
-    // 14. ĐỀ XUẤT & KIẾN NGHỊ CƯ DÂN (GỬI & DUYỆT ĐỀ XUẤT)
-    // ----------------------------------------------------------------
+    // UC14: Yêu cầu & Đề xuất kiến nghị của Cư dân gửi Ban Quản Trị
     proposals: {
-        getAll: (ma_ho = '') => {
-            const query = ma_ho ? `?ma_ho=${ma_ho}` : '';
-            return API.request(`/api/proposals${query}`);
-        },
-        create: (data) => API.request('/api/proposals', {
+        getAll: (maHo = null) => apiRequest(`/api/proposals${maHo ? `?ma_ho=${maHo}` : ''}`),
+        create: (data) => apiRequest('/api/proposals', {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        review: (data) => API.request('/api/proposals/review', {
+        review: (data) => apiRequest('/api/proposals/review', {
             method: 'POST',
             body: JSON.stringify(data)
         })

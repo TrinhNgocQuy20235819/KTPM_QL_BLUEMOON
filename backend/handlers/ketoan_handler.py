@@ -1,400 +1,546 @@
 # -*- coding: utf-8 -*-
 """
-Handler: Kế Toán & Thu Ngân (KE_TOAN)
-- UC07: Lập đợt thu phí định kỳ tự động, tính theo diện tích & xe, xử lý CR-003 theo ngày
-- UC08: Nhập hóa đơn tiền điện, tiền nước thu hộ
-- UC09: Ghi nhận nộp tiền, quản lý công nợ & xuất biên lai in Laser
-- UC10: Báo cáo Thống kê tài chính, biểu đồ doanh thu và danh sách nợ đọng
+====================================================================
+FILE: ketoan_handler.py
+MÔ TẢ: Xử lý các API thuộc phân hệ Kế toán / Thu ngân (KE_TOAN):
+       - UC07: Lập đợt thu phí tự động theo tháng (Số học Decimal + Quy ước
+               tháng kế toán 30 ngày CR-003 + Làm tròn 100 VNĐ + Đếm 3 loại xe).
+               Chặn trùng kỳ thu với HTTP 409 Conflict.
+       - UC08: Nhập hóa đơn Điện, Nước thu hộ (POST/PUT). Chặn sửa phải nộp
+               nhỏ hơn số tiền đã nộp với HTTP 409 Conflict (BR-09).
+       - UC09: Tra cứu công nợ, Thu tiền nguyên tử (Atomic Transaction chống
+               thu vượt nợ/gạch nợ kép) và Xuất biên lai in Laser chuẩn.
+       - UC10: Thống kê tài chính KPI, Biểu đồ doanh thu & Top hộ nợ đọng.
+====================================================================
 """
+
+import sqlite3
 from datetime import datetime
-from backend.database import get_db
-from backend.helpers import send_json
+from decimal import Decimal, InvalidOperation
+from backend.database import get_db, calc_prorated_area_fee
+from backend.helpers import (
+    rows_to_list,
+    dict_from_row,
+    send_json,
+    get_caller_role,
+    get_current_user
+)
+
 
 # ====================================================================
-# UC07: LẬP ĐỢT THU PHÍ ĐỊNH KỲ TỰ ĐỘNG & CR-003
+# UC07: LẬP ĐỢT THU PHÍ ĐỊNH KỲ & TÍNH PHÍ TỰ ĐỘNG (CR-003)
 # ====================================================================
 def get_periods(handler):
-    """Lấy danh sách các đợt thu phí (GET /api/periods)"""
-    conn = get_db()
-    cursor = conn.cursor()
-    query = """
-    SELECT d.*,
-           COUNT(DISTINCT c.ma_ho) AS tong_so_ho,
-           IFNULL(SUM(c.so_tien_phai_nop), 0) AS tong_phai_thu,
-           IFNULL(SUM(c.so_tien_da_nop), 0) AS tong_da_thu
-    FROM DOT_THU d
-    LEFT JOIN CHI_TIET_THU c ON d.ma_dot = c.ma_dot
-    GROUP BY d.ma_dot
-    ORDER BY d.thang_nam DESC
-    """
-    rows = cursor.execute(query).fetchall()
-    periods = [dict(r) for r in rows]
-    conn.close()
-    send_json(handler, {"success": True, "data": periods})
-
-def get_period_details(handler, ma_dot, query_params):
-    """Lấy chi tiết tiền phải thu của từng căn hộ trong 1 đợt (GET /api/periods/<id>/details)"""
-    so_can_ho = query_params.get('so_can_ho', [None])[0]
+    """GET /api/periods - Lấy danh sách các đợt thu phí."""
+    role = get_caller_role(handler)
+    if role == "CU_DAN":
+        return send_json(handler, {
+            "success": False,
+            "message": "Từ chối truy cập (403): Cư dân không có quyền truy cập quản lý đợt thu toàn tòa nhà!"
+        }, 403)
 
     conn = get_db()
-    cursor = conn.cursor()
-
-    sql = """
-    SELECT c.*, h.so_can_ho, h.dien_tich, nk.ho_ten AS ten_chu_ho, kt.ten_khoan_thu, kt.loai, kt.don_gia,
-           (c.so_tien_phai_nop - c.so_tien_da_nop) AS con_no
-    FROM CHI_TIET_THU c
-    JOIN HO_KHAU h ON c.ma_ho = h.ma_ho
-    LEFT JOIN NHAN_KHAU nk ON h.ma_chu_ho = nk.ma_nk
-    JOIN KHOAN_THU kt ON c.ma_kt = kt.ma_kt
-    WHERE c.ma_dot = ?
-    """
-    params = [ma_dot]
-    if so_can_ho:
-        sql += " AND h.so_can_ho LIKE ?"
-        params.append(f"%{so_can_ho}%")
-    
-    sql += " ORDER BY h.so_can_ho ASC, kt.ma_kt ASC"
-
-    rows = cursor.execute(sql, params).fetchall()
-    details = [dict(r) for r in rows]
+    rows = conn.execute("""
+        SELECT dt.*,
+               (SELECT COUNT(DISTINCT ma_ho) FROM CHI_TIET_THU WHERE ma_dot = dt.ma_dot) as tong_so_ho,
+               (SELECT COALESCE(SUM(so_tien_phai_nop), 0) FROM CHI_TIET_THU WHERE ma_dot = dt.ma_dot) as tong_phai_thu,
+               (SELECT COALESCE(SUM(so_tien_da_nop), 0) FROM CHI_TIET_THU WHERE ma_dot = dt.ma_dot) as tong_da_thu
+        FROM DOT_THU dt
+        ORDER BY dt.thang_nam DESC
+    """).fetchall()
     conn.close()
-    send_json(handler, {"success": True, "data": details})
+    send_json(handler, {"success": True, "data": rows_to_list(rows)})
+
 
 def create_period(handler, body):
     """
-    Tự động lập đợt thu phí tháng mới (POST /api/periods)
-    - Tự động tính phí m2 theo diện tích, phí xe theo số lượng xe đã đăng ký
-    - Áp dụng Change Request CR-003: nếu căn hộ chuyển đến giữa tháng, tính theo tỷ lệ số ngày thực tế
+    POST /api/periods
+    Khởi tạo đợt thu mới và tự động tính phí cho toàn bộ căn hộ đang sử dụng (UC07, BR-08, RULE-01..03).
     """
-    ten_dot = body.get('ten_dot', '').strip()
-    thang_nam = body.get('thang_nam', '').strip() # Định dạng 'YYYY-MM'
-    ngay_bat_dau = body.get('ngay_bat_dau', f"{thang_nam}-01")
-    han_nop = body.get('han_nop', f"{thang_nam}-25")
-    selected_fee_ids = body.get('fees', [])
+    role = get_caller_role(handler, body)
+    if role not in ("KE_TOAN", "BAN_QUAN_TRI", "ADMIN"):
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Vai trò của bạn không được phép lập đợt thu phí!"
+        }, 403)
+
+    if not isinstance(body, dict):
+        return send_json(handler, {"success": False, "message": "Dữ liệu đợt thu không hợp lệ!"}, 400)
+
+    ten_dot = str(body.get("ten_dot") or "").strip()
+    thang_nam = str(body.get("thang_nam") or "").strip()
+    ngay_bd = str(body.get("ngay_bat_dau") or f"{thang_nam}-01").strip()
+    han_nop = str(body.get("han_nop") or f"{thang_nam}-25").strip()
 
     if not ten_dot or not thang_nam:
-        send_json(handler, {"success": False, "message": "Vui lòng nhập tên đợt thu và kỳ tháng/năm!"}, 400)
-        return
+        return send_json(handler, {"success": False, "message": "Vui lòng nhập Tên đợt thu và Kỳ thu (YYYY-MM)!"}, 400)
 
     conn = get_db()
-    cursor = conn.cursor()
-
-    # Kiểm tra xem kỳ thu đã tồn tại chưa
-    existing = cursor.execute("SELECT ma_dot FROM DOT_THU WHERE thang_nam = ?", (thang_nam,)).fetchone()
-    if existing:
+    existing_period = conn.execute(
+        "SELECT ma_dot FROM DOT_THU WHERE thang_nam = ?",
+        (thang_nam,)
+    ).fetchone()
+    if existing_period:
         conn.close()
-        send_json(handler, {"success": False, "message": f"Đợt thu cho kỳ {thang_nam} đã tồn tại! Vui lòng chọn kỳ khác."}, 400)
-        return
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_DUPLICATE_PERIOD",
+            "message": f"Kỳ thu phí tháng '{thang_nam}' đã tồn tại trên hệ thống!"
+        }, 409)
 
-    # Tạo đợt thu mới
-    cursor.execute("""
-    INSERT INTO DOT_THU (ten_dot, thang_nam, ngay_bat_dau, han_nop, trang_thai)
-    VALUES (?, ?, ?, ?, 'DANG_THU')
-    """, (ten_dot, thang_nam, ngay_bat_dau, han_nop))
-    ma_dot = cursor.lastrowid
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO DOT_THU (ten_dot, thang_nam, ngay_bat_dau, han_nop, trang_thai)
+            VALUES (?, ?, ?, ?, 'DANG_MO')
+        """, (ten_dot, thang_nam, ngay_bd, han_nop))
+        ma_dot = cursor.lastrowid
 
-    # Lấy danh sách khoản thu áp dụng
-    if selected_fee_ids and len(selected_fee_ids) > 0:
-        fee_placeholders = ','.join('?' for _ in selected_fee_ids)
-        fees = cursor.execute(f"SELECT * FROM KHOAN_THU WHERE ma_kt IN ({fee_placeholders})", selected_fee_ids).fetchall()
-    else:
-        fees = cursor.execute("SELECT * FROM KHOAN_THU WHERE kich_hoat = 1").fetchall()
+        apartments = cursor.execute("""
+            SELECT hk.*,
+                   (SELECT COUNT(*) FROM PHUONG_TIEN WHERE ma_ho = hk.ma_ho AND loai_xe = 'XE_MAY' AND trang_thai = 'DANG_GUI') as so_xe_may,
+                   (SELECT COUNT(*) FROM PHUONG_TIEN WHERE ma_ho = hk.ma_ho AND loai_xe = 'O_TO' AND trang_thai = 'DANG_GUI') as so_o_to,
+                   (SELECT COUNT(*) FROM PHUONG_TIEN WHERE ma_ho = hk.ma_ho AND loai_xe = 'XE_DAP_DIEN' AND trang_thai = 'DANG_GUI') as so_xe_dap_dien
+            FROM HO_KHAU hk
+            WHERE hk.trang_thai != 'TRONG'
+        """).fetchall()
 
-    # Lấy danh sách các căn hộ đang ở hoặc cho thuê
-    apartments = cursor.execute("SELECT * FROM HO_KHAU WHERE trang_thai IN ('DANG_O', 'CHO_THUE')").fetchall()
+        khoan_thus = cursor.execute(
+            "SELECT * FROM KHOAN_THU WHERE trang_thai = 'DANG_AP_DUNG'"
+        ).fetchall()
 
-    count_records = 0
-    year, month = map(int, thang_nam.split('-'))
-    days_in_month = 30 # Quy chuẩn tính toán
-
-    for apt in apartments:
-        ma_ho = apt['ma_ho']
-        dien_tich = apt['dien_tich']
-        ngay_chuyen_den_str = apt['ngay_chuyen_den']
-
-        # Tính hệ số số ngày ở trong tháng theo yêu cầu CR-003
-        ratio_days = 1.0
-        ratio_note = ""
-        if ngay_chuyen_den_str:
-            try:
-                move_date = datetime.strptime(ngay_chuyen_den_str, "%Y-%m-%d").date()
-                if move_date.year == year and move_date.month == month:
-                    actual_days = max(1, days_in_month - move_date.day + 1)
-                    ratio_days = actual_days / days_in_month
-                    ratio_note = f" (Áp dụng CR-003: Ở {actual_days}/30 ngày)"
-            except Exception:
-                ratio_days = 1.0
-
-        # Lấy số lượng xe của hộ
-        so_xe_may = cursor.execute("SELECT COUNT(*) AS c FROM PHUONG_TIEN WHERE ma_ho = ? AND loai_xe = 'XE_MAY'", (ma_ho,)).fetchone()['c']
-        so_o_to = cursor.execute("SELECT COUNT(*) AS c FROM PHUONG_TIEN WHERE ma_ho = ? AND loai_xe = 'O_TO'", (ma_ho,)).fetchone()['c']
-
-        for f in fees:
-            cach_tinh = f['cach_tinh']
-            don_gia = f['don_gia']
-            so_tien = 0.0
-
-            if cach_tinh == 'THEO_DIEN_TICH':
-                so_tien = round(don_gia * dien_tich * ratio_days)
-            elif cach_tinh == 'THEO_XE_MAY':
-                so_tien = don_gia * so_xe_may
-            elif cach_tinh == 'THEO_O_TO':
-                so_tien = don_gia * so_o_to
-            elif cach_tinh == 'THEO_HO':
-                so_tien = don_gia
-            elif cach_tinh == 'NHAP_TAY':
-                # Tiền điện nước thu hộ sẽ nhập sau ở UC08
+        generated_count = 0
+        for apt in apartments:
+            for kt in khoan_thus:
                 so_tien = 0
+                ghi_chu = ""
+                cach_tinh = kt["cach_tinh"]
+                don_gia = int(kt["don_gia"])
 
-            # Lưu chi tiết thu nếu phát sinh tiền hoặc là khoản bắt buộc/thu hộ
-            if so_tien > 0 or f['loai'] in ('BAT_BUOC', 'THU_HO'):
-                ghi_chu_ct = f"{f['ten_khoan_thu']}{ratio_note}" if ratio_note else None
-                cursor.execute("""
-                INSERT INTO CHI_TIET_THU (ma_dot, ma_ho, ma_kt, so_tien_phai_nop, so_tien_da_nop, trang_thai, ghi_chu)
-                VALUES (?, ?, ?, ?, 0, 'CHUA_NOP', ?)
-                """, (ma_dot, ma_ho, f['ma_kt'], so_tien, ghi_chu_ct))
-                count_records += 1
+                if cach_tinh == "THEO_DIEN_TICH":
+                    so_tien, ghi_chu = calc_prorated_area_fee(
+                        apt["dien_tich"],
+                        don_gia,
+                        thang_nam,
+                        apt["ngay_chuyen_den"]
+                    )
+                elif cach_tinh == "THEO_XE_MAY":
+                    so_tien = int(apt["so_xe_may"]) * don_gia
+                    ghi_chu = f"{apt['so_xe_may']} xe máy x {don_gia:,}đ"
+                elif cach_tinh == "THEO_O_TO":
+                    so_tien = int(apt["so_o_to"]) * don_gia
+                    ghi_chu = f"{apt['so_o_to']} ô tô x {don_gia:,}đ"
+                elif cach_tinh == "THEO_XE_DAP_DIEN":
+                    so_tien = int(apt["so_xe_dap_dien"]) * don_gia
+                    ghi_chu = f"{apt['so_xe_dap_dien']} xe đạp điện x {don_gia:,}đ"
+                elif cach_tinh == "THEO_HO":
+                    if kt["loai"] == "BAT_BUOC":
+                        so_tien = don_gia
+                        ghi_chu = "Định mức cố định theo hộ"
 
-    conn.commit()
+                if so_tien > 0:
+                    cursor.execute("""
+                        INSERT INTO CHI_TIET_THU (ma_dot, ma_ho, ma_kt, so_tien_phai_nop, so_tien_da_nop, trang_thai, ghi_chu)
+                        VALUES (?, ?, ?, ?, 0, 'CHUA_NOP', ?)
+                    """, (ma_dot, apt["ma_ho"], kt["ma_kt"], int(so_tien), ghi_chu))
+                    generated_count += 1
+
+        conn.commit()
+        conn.close()
+        send_json(handler, {
+            "success": True,
+            "message": f"Đã lập đợt thu '{ten_dot}' và tự động tính {generated_count} khoản phí cho {len(apartments)} căn hộ!",
+            "data": {"ma_dot": ma_dot, "thang_nam": thang_nam, "generated_count": generated_count}
+        }, 201)
+    except sqlite3.IntegrityError:
+        conn.close()
+        send_json(handler, {
+            "success": False,
+            "error_code": "ERR_DUPLICATE_PERIOD",
+            "message": f"Kỳ thu '{thang_nam}' đã tồn tại!"
+        }, 409)
+
+
+def get_period_details(handler, ma_dot):
+    """GET /api/periods/{id}/details - Xem bảng kê chi tiết công nợ trong 1 đợt thu."""
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT ct.*, hk.so_can_ho, hk.dien_tich, nk.ho_ten as ten_chu_ho,
+               kt.ten_khoan_thu, kt.loai, kt.cach_tinh,
+               (ct.so_tien_phai_nop - ct.so_tien_da_nop) as con_no
+        FROM CHI_TIET_THU ct
+        JOIN HO_KHAU hk ON ct.ma_ho = hk.ma_ho
+        LEFT JOIN NHAN_KHAU nk ON hk.ma_chu_ho = nk.ma_nk
+        JOIN KHOAN_THU kt ON ct.ma_kt = kt.ma_kt
+        WHERE ct.ma_dot = ?
+        ORDER BY hk.so_can_ho ASC, kt.ma_kt ASC
+    """, (ma_dot,)).fetchall()
     conn.close()
-    send_json(handler, {
-        "success": True, 
-        "message": f"Khởi tạo thành công đợt thu '{ten_dot}' với {count_records} khoản thu tự động!",
-        "ma_dot": ma_dot
-    })
+    send_json(handler, {"success": True, "data": rows_to_list(rows)})
 
 
 # ====================================================================
-# UC08: NHẬP TIỀN ĐIỆN, NƯỚC THU HỘ
+# UC08: NHẬP HÓA ĐƠN ĐIỆN, NƯỚC THU HỘ (BẤT BIẾN CÔNG NỢ BR-09)
 # ====================================================================
 def update_utility_bills(handler, body):
-    """Nhập số tiền điện, nước thực tế theo hóa đơn (POST /api/utility-bills)"""
-    ma_dot = body.get('ma_dot')
-    ma_ho = body.get('ma_ho')
-    ma_kt = body.get('ma_kt')
-    so_tien = float(body.get('so_tien', 0))
-    ghi_chu = body.get('ghi_chu', '')
+    """
+    POST, PUT /api/utility-bills
+    Cập nhật số tiền hóa đơn Điện / Nước thu hộ cho căn hộ trong đợt thu (UC08, BR-09):
+    - Chặn nếu đợt thu đã khóa ('DA_KHOA') hoặc số tiền < 0 (HTTP 400).
+    - Chặn với HTTP 409 Conflict nếu số tiền phải nộp mới nhỏ hơn số tiền đã nộp (so_tien < so_tien_da_nop).
+    """
+    role = get_caller_role(handler, body)
+    if role not in ("KE_TOAN", "ADMIN"):
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Chỉ Kế toán / Thu ngân mới được phép nhập hóa đơn Điện Nước thu hộ!"
+        }, 403)
 
-    if not ma_dot or not ma_ho or not ma_kt:
-        send_json(handler, {"success": False, "message": "Thiếu thông tin đợt thu, căn hộ hoặc loại tiền thu hộ!"}, 400)
-        return
+    if not isinstance(body, dict):
+        return send_json(handler, {"success": False, "message": "Dữ liệu hóa đơn không hợp lệ!"}, 400)
+
+    items = body.get("items") if isinstance(body.get("items"), list) else [body]
 
     conn = get_db()
-    cursor = conn.cursor()
+    try:
+        for item in items:
+            ma_dot = item.get("ma_dot")
+            ma_ho = item.get("ma_ho")
+            ma_kt = item.get("ma_kt")
+            raw_so_tien = item.get("so_tien")
+            ghi_chu = str(item.get("ghi_chu") or "Thu hộ theo hóa đơn nhà cung cấp").strip()
 
-    existing = cursor.execute("""
-    SELECT ma_ct, so_tien_da_nop FROM CHI_TIET_THU WHERE ma_dot = ? AND ma_ho = ? AND ma_kt = ?
-    """, (ma_dot, ma_ho, ma_kt)).fetchone()
+            if not ma_dot or not ma_ho or not ma_kt or raw_so_tien is None:
+                conn.close()
+                return send_json(handler, {"success": False, "message": "Vui lòng cung cấp đủ Đợt thu, Căn hộ, Khoản thu hộ và Số tiền!"}, 400)
 
-    if existing:
-        da_nop = existing['so_tien_da_nop']
-        trang_thai = 'DA_NOP_DU' if da_nop >= so_tien else ('NOP_THIEU' if da_nop > 0 else 'CHUA_NOP')
-        cursor.execute("""
-        UPDATE CHI_TIET_THU 
-        SET so_tien_phai_nop = ?, trang_thai = ?, ghi_chu = ?
-        WHERE ma_ct = ?
-        """, (so_tien, trang_thai, ghi_chu, existing['ma_ct']))
-    else:
-        cursor.execute("""
-        INSERT INTO CHI_TIET_THU (ma_dot, ma_ho, ma_kt, so_tien_phai_nop, so_tien_da_nop, trang_thai, ghi_chu)
-        VALUES (?, ?, ?, ?, 0, 'CHUA_NOP', ?)
-        """, (ma_dot, ma_ho, ma_kt, so_tien, ghi_chu))
+            try:
+                so_tien = int(Decimal(str(raw_so_tien)))
+            except (InvalidOperation, ValueError, TypeError):
+                conn.close()
+                return send_json(handler, {"success": False, "message": "Số tiền hóa đơn không đúng định dạng số!"}, 400)
 
-    conn.commit()
-    conn.close()
-    send_json(handler, {"success": True, "message": "Đã cập nhật số tiền điện/nước thu hộ thành công!"})
+            if so_tien < 0:
+                conn.close()
+                return send_json(handler, {"success": False, "message": "Số tiền hóa đơn điện/nước không được âm!"}, 400)
+
+            period = conn.execute("SELECT ma_dot, trang_thai FROM DOT_THU WHERE ma_dot = ?", (ma_dot,)).fetchone()
+            if not period:
+                conn.close()
+                return send_json(handler, {"success": False, "message": "Không tìm thấy đợt thu phí!"}, 404)
+
+            if period["trang_thai"] == "DA_KHOA":
+                conn.close()
+                return send_json(handler, {
+                    "success": False,
+                    "error_code": "ERR_PERIOD_LOCKED",
+                    "message": "Đợt thu phí này đã khóa sổ (DA_KHOA), không thể cập nhật hóa đơn thu hộ!"
+                }, 400)
+
+            existing = conn.execute("""
+                SELECT ma_ct, so_tien_phai_nop, so_tien_da_nop
+                FROM CHI_TIET_THU
+                WHERE ma_dot = ? AND ma_ho = ? AND ma_kt = ?
+            """, (ma_dot, ma_ho, ma_kt)).fetchone()
+
+            if existing:
+                da_nop = int(existing["so_tien_da_nop"])
+                # Ràng buộc BR-09: Không cho phép sửa phải nộp xuống thấp hơn số tiền hộ dân đã nộp
+                if so_tien < da_nop:
+                    conn.close()
+                    return send_json(handler, {
+                        "success": False,
+                        "error_code": "ERR_AMOUNT_BELOW_PAID",
+                        "message": f"Không thể cập nhật số tiền phải nộp ({so_tien:,} đ) nhỏ hơn số tiền hộ dân đã thanh toán ({da_nop:,} đ) (BR-09)!"
+                    }, 409)
+
+                if da_nop >= so_tien and so_tien > 0:
+                    new_status = "DA_NOP_DU"
+                elif da_nop > 0:
+                    new_status = "NOP_THIEU"
+                else:
+                    new_status = "CHUA_NOP"
+
+                conn.execute("""
+                    UPDATE CHI_TIET_THU
+                    SET so_tien_phai_nop = ?, trang_thai = ?, ghi_chu = ?
+                    WHERE ma_ct = ?
+                """, (so_tien, new_status, ghi_chu, existing["ma_ct"]))
+            else:
+                conn.execute("""
+                    INSERT INTO CHI_TIET_THU (ma_dot, ma_ho, ma_kt, so_tien_phai_nop, so_tien_da_nop, trang_thai, ghi_chu)
+                    VALUES (?, ?, ?, ?, 0, 'CHUA_NOP', ?)
+                """, (ma_dot, ma_ho, ma_kt, so_tien, ghi_chu))
+
+        conn.commit()
+        conn.close()
+        send_json(handler, {"success": True, "message": "Đã cập nhật hóa đơn Điện / Nước thu hộ thành công!"})
+    except Exception as e:
+        conn.close()
+        send_json(handler, {"success": False, "message": f"Lỗi khi cập nhật hóa đơn thu hộ: {str(e)}"}, 500)
 
 
 # ====================================================================
-# UC09: THU TIỀN, TRA CỨU CÔNG NỢ & XUẤT BIÊN LAI IN LASER
+# UC09: TRA CỨU CÔNG NỢ, THU PHÍ TẠI QUẦY & XUẤT BIÊN LAI IN LASER
 # ====================================================================
 def get_household_debt(handler, query_params):
-    """Tra cứu toàn bộ công nợ của 1 căn hộ (GET /api/household-debt)"""
-    ma_dot = query_params.get('ma_dot', [None])[0]
-    so_can_ho = query_params.get('so_can_ho', [None])[0]
-
-    if not so_can_ho:
-        send_json(handler, {"success": False, "message": "Vui lòng truyền số căn hộ"}, 400)
-        return
+    """GET /api/household-debt - Tra cứu công nợ theo mã căn hộ hoặc số căn hộ."""
+    so_can_ho = query_params.get("so_can_ho", [None])[0]
+    ma_ho = query_params.get("ma_ho", [None])[0]
 
     conn = get_db()
-    cursor = conn.cursor()
-
-    ho = cursor.execute("""
-    SELECT h.*, nk.ho_ten as ten_chu_ho, nk.so_dien_thoai
-    FROM HO_KHAU h
-    LEFT JOIN NHAN_KHAU nk ON h.ma_chu_ho = nk.ma_nk
-    WHERE h.so_can_ho = ?
-    """, (so_can_ho,)).fetchone()
+    if so_can_ho:
+        ho = conn.execute("""
+            SELECT hk.*, nk.ho_ten as ten_chu_ho, nk.so_dien_thoai
+            FROM HO_KHAU hk LEFT JOIN NHAN_KHAU nk ON hk.ma_chu_ho = nk.ma_nk
+            WHERE UPPER(hk.so_can_ho) = UPPER(?)
+        """, (so_can_ho,)).fetchone()
+    elif ma_ho:
+        ho = conn.execute("""
+            SELECT hk.*, nk.ho_ten as ten_chu_ho, nk.so_dien_thoai
+            FROM HO_KHAU hk LEFT JOIN NHAN_KHAU nk ON hk.ma_chu_ho = nk.ma_nk
+            WHERE hk.ma_ho = ?
+        """, (ma_ho,)).fetchone()
+    else:
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Vui lòng nhập số căn hộ cần tra cứu!"}, 400)
 
     if not ho:
         conn.close()
-        send_json(handler, {"success": False, "message": f"Không tìm thấy căn hộ {so_can_ho}"}, 404)
-        return
+        return send_json(handler, {"success": False, "message": "Không tìm thấy căn hộ này!"}, 404)
 
-    ho_dict = dict(ho)
-
-    sql_debts = """
-    SELECT c.*, kt.ten_khoan_thu, kt.loai, d.ten_dot, d.thang_nam,
-           (c.so_tien_phai_nop - c.so_tien_da_nop) AS con_no
-    FROM CHI_TIET_THU c
-    JOIN KHOAN_THU kt ON c.ma_kt = kt.ma_kt
-    JOIN DOT_THU d ON c.ma_dot = d.ma_dot
-    WHERE c.ma_ho = ? AND (c.so_tien_phai_nop - c.so_tien_da_nop) > 0
-    """
-    params_debts = [ho_dict['ma_ho']]
-    if ma_dot:
-        sql_debts += " AND c.ma_dot = ?"
-        params_debts.append(ma_dot)
-
-    sql_debts += " ORDER BY c.ma_dot DESC, kt.ma_kt ASC"
-    debts = [dict(r) for r in cursor.execute(sql_debts, params_debts).fetchall()]
-
+    debts = conn.execute("""
+        SELECT ct.*, dt.ten_dot, dt.thang_nam, dt.han_nop, kt.ten_khoan_thu, kt.loai,
+               (ct.so_tien_phai_nop - ct.so_tien_da_nop) as con_no
+        FROM CHI_TIET_THU ct
+        JOIN DOT_THU dt ON ct.ma_dot = dt.ma_dot
+        JOIN KHOAN_THU kt ON ct.ma_kt = kt.ma_kt
+        WHERE ct.ma_ho = ? AND ct.trang_thai != 'DA_NOP_DU'
+        ORDER BY dt.thang_nam ASC, kt.ma_kt ASC
+    """, (ho["ma_ho"],)).fetchall()
     conn.close()
-    send_json(handler, {"success": True, "household": ho_dict, "debts": debts})
+
+    send_json(handler, {
+        "success": True,
+        "household": dict_from_row(ho),
+        "debts": rows_to_list(debts)
+    })
+
 
 def collect_fee(handler, body):
     """
-    Ghi nhận nộp phí, trừ công nợ và sinh mã phiếu thu in laser (POST /api/collect-fee)
+    POST /api/collect-fee
+    Thu tiền phí tại quầy trong 1 Atomic Transaction (UC09, BR-10, RULE-04):
+    - Nếu khoản thu đã 'DA_NOP_DU': Chặn với HTTP 409 Conflict.
+    - Nếu số tiền nộp <= 0 hoặc > con_no: Chặn với HTTP 400 Bad Request.
+    - Cập nhật nguyên tử với điều kiện so_tien_da_nop + so_tien_nop <= so_tien_phai_nop.
     """
-    ma_ct = body.get('ma_ct')
-    so_tien_nop = float(body.get('so_tien', 0))
-    nguoi_nop = body.get('nguoi_nop', '').strip()
-    phuong_thuc = body.get('phuong_thuc', 'TIEN_MAT')
-    ma_tk_thu = body.get('ma_tk_thu', 1)
-    ghi_chu = body.get('ghi_chu', '')
+    user = get_current_user(handler, body)
+    role = get_caller_role(handler, body)
+    if role not in ("KE_TOAN", "ADMIN"):
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Chỉ Kế toán / Thu ngân mới có thẩm quyền thu phí và lập phiếu thu!"
+        }, 403)
 
-    if not ma_ct or so_tien_nop <= 0 or not nguoi_nop:
-        send_json(handler, {"success": False, "message": "Vui lòng nhập đầy đủ khoản thu, người nộp và số tiền > 0!"}, 400)
-        return
+    if not isinstance(body, dict):
+        return send_json(handler, {"success": False, "message": "Dữ liệu thu phí không hợp lệ!"}, 400)
+
+    ma_ct = body.get("ma_ct")
+    raw_so_tien = body.get("so_tien", 0)
+    nguoi_nop = str(body.get("nguoi_nop") or "").strip()
+    phuong_thuc = str(body.get("phuong_thuc") or "TIEN_MAT").strip().upper()
+    ma_tk_thu = (user.get("ma_tk") if user and user.get("ma_tk") else None) or body.get("ma_tk_thu") or 4
+    ghi_chu = str(body.get("ghi_chu") or "").strip()
+    ma_giao_dich = str(body.get("ma_giao_dich") or "").strip() or None
+
+    if not ma_ct:
+        return send_json(handler, {"success": False, "message": "Thiếu mã khoản thu chi tiết (ma_ct)!"}, 400)
+
+    try:
+        so_tien_nop = int(Decimal(str(raw_so_tien)))
+    except (InvalidOperation, ValueError, TypeError):
+        return send_json(handler, {"success": False, "message": "Số tiền thu không đúng định dạng số!"}, 400)
+
+    if so_tien_nop <= 0:
+        return send_json(handler, {"success": False, "message": "Số tiền thực nộp phải lớn hơn 0!"}, 400)
+
+    if phuong_thuc not in ("TIEN_MAT", "CHUYEN_KHOAN"):
+        return send_json(handler, {"success": False, "message": "Phương thức thanh toán không hợp lệ!"}, 400)
 
     conn = get_db()
+    conn.isolation_level = None
     cursor = conn.cursor()
 
-    ct = cursor.execute("SELECT * FROM CHI_TIET_THU WHERE ma_ct = ?", (ma_ct,)).fetchone()
-    if not ct:
+    try:
+        cursor.execute("BEGIN IMMEDIATE;")
+        ct = cursor.execute("""
+            SELECT ct.*, hk.so_can_ho, hk.dien_tich, kt.ten_khoan_thu, dt.ten_dot, dt.thang_nam
+            FROM CHI_TIET_THU ct
+            JOIN HO_KHAU hk ON ct.ma_ho = hk.ma_ho
+            JOIN KHOAN_THU kt ON ct.ma_kt = kt.ma_kt
+            JOIN DOT_THU dt ON ct.ma_dot = dt.ma_dot
+            WHERE ct.ma_ct = ?
+        """, (ma_ct,)).fetchone()
+
+        if not ct:
+            cursor.execute("ROLLBACK;")
+            conn.close()
+            return send_json(handler, {"success": False, "message": "Không tìm thấy khoản phải thu!"}, 404)
+
+        if ct["trang_thai"] == "DA_NOP_DU":
+            cursor.execute("ROLLBACK;")
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "error_code": "ERR_ALREADY_PAID",
+                "message": "Khoản thu này đã được thanh toán đủ (DA_NOP_DU), không thể thu trùng (BR-10)!"
+            }, 409)
+
+        phai_nop = int(ct["so_tien_phai_nop"])
+        da_nop = int(ct["so_tien_da_nop"])
+        con_no = phai_nop - da_nop
+
+        if so_tien_nop > con_no:
+            cursor.execute("ROLLBACK;")
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "error_code": "ERR_OVERPAYMENT",
+                "message": f"Số tiền thu ({so_tien_nop:,} đ) vượt quá số tiền còn nợ ({con_no:,} đ) (BR-10)!"
+            }, 400)
+
+        da_nop_moi = da_nop + so_tien_nop
+        trang_thai_moi = "DA_NOP_DU" if da_nop_moi >= phai_nop else "NOP_THIEU"
+
+        # Cập nhật nguyên tử có kiểm tra điều kiện chống Race Condition
+        cursor.execute("""
+            UPDATE CHI_TIET_THU
+            SET so_tien_da_nop = so_tien_da_nop + ?, trang_thai = ?
+            WHERE ma_ct = ? AND (so_tien_da_nop + ?) <= so_tien_phai_nop
+        """, (so_tien_nop, trang_thai_moi, ma_ct, so_tien_nop))
+
+        if cursor.rowcount == 0:
+            cursor.execute("ROLLBACK;")
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "error_code": "ERR_CONCURRENT_OVERPAYMENT",
+                "message": "Giao dịch đồng thời làm vượt quá số dư nợ! Vui lòng tải lại công nợ."
+            }, 409)
+
+        count_pt = cursor.execute("SELECT COUNT(*) as cnt FROM PHIEU_THU").fetchone()["cnt"] + 1
+        today_ymd = datetime.now().strftime("%Y%m%d")
+        ma_phieu = f"PT-{today_ymd}-{count_pt:04d}"
+        if not ma_giao_dich:
+            ma_giao_dich = f"GD-{today_ymd}-{count_pt:04d}"
+        final_payer = nguoi_nop or f"Cư dân căn {ct['so_can_ho']}"
+
+        cursor.execute("""
+            INSERT INTO PHIEU_THU (ma_phieu, ma_giao_dich, ma_ct, so_tien, nguoi_nop, phuong_thuc, ma_tk_thu, ghi_chu)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (ma_phieu, ma_giao_dich, ma_ct, so_tien_nop, final_payer, phuong_thuc, ma_tk_thu, ghi_chu))
+
+        receipt = cursor.execute("""
+            SELECT pt.*, ct.so_tien_phai_nop, ct.so_tien_da_nop,
+                   (ct.so_tien_phai_nop - ct.so_tien_da_nop) as con_no,
+                   hk.so_can_ho, hk.dien_tich, kt.ten_khoan_thu, dt.ten_dot, dt.thang_nam,
+                   nd.ho_ten as ten_thu_ngan
+            FROM PHIEU_THU pt
+            JOIN CHI_TIET_THU ct ON pt.ma_ct = ct.ma_ct
+            JOIN HO_KHAU hk ON ct.ma_ho = hk.ma_ho
+            JOIN KHOAN_THU kt ON ct.ma_kt = kt.ma_kt
+            JOIN DOT_THU dt ON ct.ma_dot = dt.ma_dot
+            LEFT JOIN NGUOI_DUNG nd ON pt.ma_tk_thu = nd.ma_tk
+            WHERE pt.ma_phieu = ?
+        """, (ma_phieu,)).fetchone()
+
+        cursor.execute("COMMIT;")
         conn.close()
-        send_json(handler, {"success": False, "message": "Không tìm thấy khoản thu tương ứng!"}, 404)
-        return
 
-    phai_nop = ct['so_tien_phai_nop']
-    da_nop_cu = ct['so_tien_da_nop']
-    da_nop_moi = da_nop_cu + so_tien_nop
+        send_json(handler, {
+            "success": True,
+            "message": f"Đã thu {so_tien_nop:,} VNĐ và phát hành biên lai {ma_phieu}!",
+            "receipt": dict_from_row(receipt)
+        })
+    except Exception as e:
+        try:
+            cursor.execute("ROLLBACK;")
+        except Exception:
+            pass
+        conn.close()
+        send_json(handler, {"success": False, "message": f"Lỗi khi lập phiếu thu: {str(e)}"}, 500)
 
-    if da_nop_moi >= phai_nop:
-        trang_thai_moi = 'DA_NOP_DU'
-    elif da_nop_moi > 0:
-        trang_thai_moi = 'NOP_THIEU'
-    else:
-        trang_thai_moi = 'CHUA_NOP'
-
-    today_str = datetime.now().strftime("%Y%m%d")
-    random_seq = int(datetime.now().timestamp() * 1000) % 10000
-    ma_phieu = f"PT-{today_str}-{random_seq:04d}"
-
-    cursor.execute("""
-    INSERT INTO PHIEU_THU (ma_phieu, ma_ct, so_tien, nguoi_nop, phuong_thuc, ma_tk_thu, ghi_chu)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (ma_phieu, ma_ct, so_tien_nop, nguoi_nop, phuong_thuc, ma_tk_thu, ghi_chu))
-
-    cursor.execute("""
-    UPDATE CHI_TIET_THU
-    SET so_tien_da_nop = ?, trang_thai = ?
-    WHERE ma_ct = ?
-    """, (da_nop_moi, trang_thai_moi, ma_ct))
-
-    conn.commit()
-
-    receipt_detail = cursor.execute("""
-    SELECT pt.*, h.so_can_ho, h.dien_tich, kt.ten_khoan_thu, d.ten_dot, d.thang_nam,
-           nd.ho_ten AS ten_thu_ngan,
-           ct.so_tien_phai_nop, ct.so_tien_da_nop,
-           (ct.so_tien_phai_nop - ct.so_tien_da_nop) AS con_no
-    FROM PHIEU_THU pt
-    JOIN CHI_TIET_THU ct ON pt.ma_ct = ct.ma_ct
-    JOIN HO_KHAU h ON ct.ma_ho = h.ma_ho
-    JOIN KHOAN_THU kt ON ct.ma_kt = kt.ma_kt
-    JOIN DOT_THU d ON ct.ma_dot = d.ma_dot
-    LEFT JOIN NGUOI_DUNG nd ON pt.ma_tk_thu = nd.ma_tk
-    WHERE pt.ma_phieu = ?
-    """, (ma_phieu,)).fetchone()
-
-    conn.close()
-    send_json(handler, {
-        "success": True,
-        "message": f"Đã ghi nhận nộp tiền thành công! Mã phiếu thu: {ma_phieu}",
-        "receipt": dict(receipt_detail)
-    })
 
 def get_receipts(handler):
-    """Lấy lịch sử phiếu thu phục vụ in ấn biên lai (GET /api/receipts)"""
+    """GET /api/receipts - Lấy lịch sử các phiếu thu / biên lai đã phát hành."""
     conn = get_db()
-    cursor = conn.cursor()
-    rows = cursor.execute("""
-    SELECT pt.*, h.so_can_ho, kt.ten_khoan_thu, d.ten_dot, d.thang_nam, nd.ho_ten as ten_thu_ngan
-    FROM PHIEU_THU pt
-    JOIN CHI_TIET_THU ct ON pt.ma_ct = ct.ma_ct
-    JOIN HO_KHAU h ON ct.ma_ho = h.ma_ho
-    JOIN KHOAN_THU kt ON ct.ma_kt = kt.ma_kt
-    JOIN DOT_THU d ON ct.ma_dot = d.ma_dot
-    LEFT JOIN NGUOI_DUNG nd ON pt.ma_tk_thu = nd.ma_tk
-    ORDER BY pt.ngay_nop DESC
-    LIMIT 100
+    rows = conn.execute("""
+        SELECT pt.*, ct.so_tien_phai_nop, ct.so_tien_da_nop,
+               (ct.so_tien_phai_nop - ct.so_tien_da_nop) as con_no,
+               hk.so_can_ho, hk.dien_tich, kt.ten_khoan_thu, dt.ten_dot, dt.thang_nam,
+               nd.ho_ten as ten_thu_ngan
+        FROM PHIEU_THU pt
+        JOIN CHI_TIET_THU ct ON pt.ma_ct = ct.ma_ct
+        JOIN HO_KHAU hk ON ct.ma_ho = hk.ma_ho
+        JOIN KHOAN_THU kt ON ct.ma_kt = kt.ma_kt
+        JOIN DOT_THU dt ON ct.ma_dot = dt.ma_dot
+        LEFT JOIN NGUOI_DUNG nd ON pt.ma_tk_thu = nd.ma_tk
+        ORDER BY pt.ma_pt DESC
     """).fetchall()
-    receipts = [dict(r) for r in rows]
     conn.close()
-    send_json(handler, {"success": True, "data": receipts})
+    send_json(handler, {"success": True, "data": rows_to_list(rows)})
 
 
 # ====================================================================
-# UC10: THỐNG KÊ & BÁO CÁO TÀI CHÍNH
+# UC10: THỐNG KÊ BÁO CÁO & BIỂU ĐỒ TÀI CHÍNH (BR-11)
 # ====================================================================
 def get_statistics(handler):
-    """Báo cáo Thống kê tổng quan KPI tài chính và nợ đọng (GET /api/statistics)"""
+    """GET /api/statistics - Tổng hợp chỉ số KPI, biểu đồ theo khoản thu & Top hộ nợ đọng."""
     conn = get_db()
-    cursor = conn.cursor()
+    total_apartments = conn.execute("SELECT COUNT(*) as c FROM HO_KHAU").fetchone()["c"]
+    occupied_apartments = conn.execute("SELECT COUNT(*) as c FROM HO_KHAU WHERE trang_thai != 'TRONG'").fetchone()["c"]
+    total_residents = conn.execute("SELECT COUNT(*) as c FROM NHAN_KHAU WHERE trang_thai != 'DA_CHUYEN_DI'").fetchone()["c"]
+    total_vehicles = conn.execute("SELECT COUNT(*) as c FROM PHUONG_TIEN WHERE trang_thai = 'DANG_GUI'").fetchone()["c"]
 
-    total_apartments = cursor.execute("SELECT COUNT(*) AS c FROM HO_KHAU").fetchone()['c']
-    occupied_apartments = cursor.execute("SELECT COUNT(*) AS c FROM HO_KHAU WHERE trang_thai = 'DANG_O'").fetchone()['c']
-    total_residents = cursor.execute("SELECT COUNT(*) AS c FROM NHAN_KHAU").fetchone()['c']
-    total_vehicles = cursor.execute("SELECT COUNT(*) AS c FROM PHUONG_TIEN").fetchone()['c']
-
-    finance = cursor.execute("""
-    SELECT IFNULL(SUM(so_tien_phai_nop), 0) AS tong_phai_thu,
-           IFNULL(SUM(so_tien_da_nop), 0) AS tong_da_thu
-    FROM CHI_TIET_THU
+    fin = conn.execute("""
+        SELECT COALESCE(SUM(so_tien_phai_nop), 0) as tong_phai_thu,
+               COALESCE(SUM(so_tien_da_nop), 0) as tong_da_thu
+        FROM CHI_TIET_THU
     """).fetchone()
 
-    tong_phai_thu = finance['tong_phai_thu']
-    tong_da_thu = finance['tong_da_thu']
+    tong_phai_thu = int(fin["tong_phai_thu"])
+    tong_da_thu = int(fin["tong_da_thu"])
     tong_con_no = tong_phai_thu - tong_da_thu
-    ty_le_thu = round((tong_da_thu / tong_phai_thu * 100), 1) if tong_phai_thu > 0 else 0
+    ty_le_thu = round((tong_da_thu / tong_phai_thu * 100), 1) if tong_phai_thu > 0 else 0.0
 
-    by_fee_rows = cursor.execute("""
-    SELECT kt.ten_khoan_thu, kt.loai,
-           IFNULL(SUM(c.so_tien_phai_nop), 0) AS phai_thu,
-           IFNULL(SUM(c.so_tien_da_nop), 0) AS da_thu
-    FROM KHOAN_THU kt
-    LEFT JOIN CHI_TIET_THU c ON kt.ma_kt = c.ma_kt
-    GROUP BY kt.ma_kt
-    ORDER BY phai_thu DESC
+    by_fee = conn.execute("""
+        SELECT kt.ten_khoan_thu, kt.loai,
+               COALESCE(SUM(ct.so_tien_phai_nop), 0) as phai_thu,
+               COALESCE(SUM(ct.so_tien_da_nop), 0) as da_thu
+        FROM KHOAN_THU kt
+        LEFT JOIN CHI_TIET_THU ct ON kt.ma_kt = ct.ma_kt
+        GROUP BY kt.ma_kt
+        ORDER BY kt.ma_kt ASC
     """).fetchall()
-    by_fee = [dict(r) for r in by_fee_rows]
 
-    debtors_rows = cursor.execute("""
-    SELECT h.so_can_ho, nk.ho_ten AS ten_chu_ho,
-           SUM(c.so_tien_phai_nop - c.so_tien_da_nop) AS tong_no
-    FROM CHI_TIET_THU c
-    JOIN HO_KHAU h ON c.ma_ho = h.ma_ho
-    LEFT JOIN NHAN_KHAU nk ON h.ma_chu_ho = nk.ma_nk
-    WHERE (c.so_tien_phai_nop - c.so_tien_da_nop) > 0
-    GROUP BY h.ma_ho
-    ORDER BY tong_no DESC
-    LIMIT 10
+    top_debtors = conn.execute("""
+        SELECT hk.so_can_ho, nk.ho_ten as ten_chu_ho, nk.so_dien_thoai,
+               SUM(ct.so_tien_phai_nop - ct.so_tien_da_nop) as tong_no
+        FROM CHI_TIET_THU ct
+        JOIN HO_KHAU hk ON ct.ma_ho = hk.ma_ho
+        LEFT JOIN NHAN_KHAU nk ON hk.ma_chu_ho = nk.ma_nk
+        WHERE ct.trang_thai != 'DA_NOP_DU'
+        GROUP BY hk.ma_ho
+        HAVING tong_no > 0
+        ORDER BY tong_no DESC
+        LIMIT 10
     """).fetchall()
-    debtors = [dict(r) for r in debtors_rows]
-
     conn.close()
+
     send_json(handler, {
         "success": True,
         "data": {
@@ -408,7 +554,7 @@ def get_statistics(handler):
                 "tong_con_no": tong_con_no,
                 "ty_le_thu": ty_le_thu
             },
-            "by_fee": by_fee,
-            "top_debtors": debtors
+            "by_fee": rows_to_list(by_fee),
+            "top_debtors": rows_to_list(top_debtors)
         }
     })
