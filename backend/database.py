@@ -135,8 +135,8 @@ def init_database(force_reinit=False):
         ma_dot INTEGER NOT NULL,
         ma_ho INTEGER NOT NULL,
         ma_kt INTEGER NOT NULL,
-        so_tien_phai_nop REAL NOT NULL DEFAULT 0,
-        so_tien_da_nop REAL NOT NULL DEFAULT 0,
+        so_tien_phai_nop INTEGER NOT NULL DEFAULT 0,
+        so_tien_da_nop INTEGER NOT NULL DEFAULT 0,
         trang_thai TEXT NOT NULL DEFAULT 'CHUA_NOP' CHECK(trang_thai IN ('CHUA_NOP', 'NOP_THIEU', 'DA_NOP_DU')),
         ghi_chu TEXT,
         FOREIGN KEY(ma_dot) REFERENCES DOT_THU(ma_dot) ON DELETE CASCADE,
@@ -151,7 +151,8 @@ def init_database(force_reinit=False):
     CREATE TABLE IF NOT EXISTS PHIEU_THU (
         ma_phieu TEXT PRIMARY KEY,
         ma_ct INTEGER NOT NULL,
-        so_tien REAL NOT NULL,
+        ma_giao_dich TEXT,
+        so_tien INTEGER NOT NULL,
         ngay_nop TEXT DEFAULT CURRENT_TIMESTAMP,
         nguoi_nop TEXT NOT NULL,
         phuong_thuc TEXT NOT NULL DEFAULT 'TIEN_MAT' CHECK(phuong_thuc IN ('TIEN_MAT', 'CHUYEN_KHOAN')),
@@ -161,6 +162,13 @@ def init_database(force_reinit=False):
         FOREIGN KEY(ma_tk_thu) REFERENCES NGUOI_DUNG(ma_tk) ON DELETE SET NULL
     )
     """)
+
+    # Nâng cấp CSDL cũ: thêm cột ma_giao_dich và khóa UNIQUE(ma_giao_dich, ma_ct) (NFR-PAY-01)
+    try:
+        cursor.execute("ALTER TABLE PHIEU_THU ADD COLUMN ma_giao_dich TEXT")
+    except Exception:
+        pass
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_phieu_thu_giao_dich ON PHIEU_THU(ma_giao_dich, ma_ct)")
 
     # 10. Bảng YEU_CAU_KIEN_NGHI (Đề xuất & Kiến nghị của các phòng gửi tới Ban Quản Trị / Admin duyệt)
     cursor.execute("""

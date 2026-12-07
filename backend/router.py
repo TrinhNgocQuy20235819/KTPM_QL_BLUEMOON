@@ -41,7 +41,7 @@ def route_get(handler, path, query_params):
     elif path == '/api/household-debt':
         return ketoan_handler.get_household_debt(handler, query_params)
     elif path == '/api/receipts':
-        return ketoan_handler.get_receipts(handler)
+        return ketoan_handler.get_receipts(handler, query_params)
     elif path == '/api/statistics':
         return ketoan_handler.get_statistics(handler)
 

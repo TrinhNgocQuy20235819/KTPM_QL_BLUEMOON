@@ -15,5 +15,7 @@ if sys.platform == "win32":
 
 PORT = 8000
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_FILE = os.path.join(BASE_DIR, "database.db")
+# Cho phép ghi đè đường dẫn CSDL bằng biến môi trường BMFM_DB_FILE (dùng cho kiểm thử,
+# tránh làm hỏng database.db thật).
+DB_FILE = os.environ.get("BMFM_DB_FILE") or os.path.join(BASE_DIR, "database.db")
 STATIC_DIR = os.path.join(BASE_DIR, "public")
