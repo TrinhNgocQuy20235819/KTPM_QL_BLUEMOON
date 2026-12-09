@@ -21,6 +21,10 @@ from backend.database import get_db
 SESSION_SECRET = "bmfm_bluemoon_session_secret_key_2026_srs"
 # Bộ nhớ lưu phiên hoạt động: token -> {"ma_tk": int, "issued_at": float}
 ACTIVE_SESSIONS = {}
+# Danh sách token và tài khoản đã bị thu hồi phiên (khi khóa tài khoản / restore)
+REVOKED_TOKENS = set()
+REVOKED_USERS = set()
+REQUIRE_ACTIVE_SESSION = False
 
 
 def dict_from_row(row):
@@ -86,9 +90,20 @@ def create_session_token(user_dict: dict) -> str:
 def revoke_user_sessions(ma_tk: int):
     """Thu hồi toàn bộ phiên đăng nhập của một tài khoản (khi bị khóa hoặc xóa)."""
     target = int(ma_tk)
+    REVOKED_USERS.add(target)
     to_remove = [t for t, info in ACTIVE_SESSIONS.items() if info.get("ma_tk") == target]
     for t in to_remove:
         ACTIVE_SESSIONS.pop(t, None)
+        REVOKED_TOKENS.add(t)
+
+
+def clear_all_sessions():
+    """Thu hồi toàn bộ phiên đăng nhập hiện có (sử dụng khi phục hồi CSDL)."""
+    global REQUIRE_ACTIVE_SESSION
+    REQUIRE_ACTIVE_SESSION = True
+    REVOKED_TOKENS.update(ACTIVE_SESSIONS.keys())
+    ACTIVE_SESSIONS.clear()
+    REVOKED_USERS.clear()
 
 
 def _extract_bearer_token(handler) -> str:
@@ -124,9 +139,15 @@ def get_current_user(handler, body=None):
         ).hexdigest()
         if not hmac.compare_digest(sig, expected_sig):
             return {"vai_tro": "INVALID_TOKEN", "invalid": True}
+        if token in REVOKED_TOKENS:
+            return {"vai_tro": "INVALID_TOKEN", "invalid": True}
+
         try:
             ma_tk = int(payload.split(":")[0])
         except Exception:
+            return {"vai_tro": "INVALID_TOKEN", "invalid": True}
+
+        if (ma_tk in REVOKED_USERS or REQUIRE_ACTIVE_SESSION) and token not in ACTIVE_SESSIONS:
             return {"vai_tro": "INVALID_TOKEN", "invalid": True}
 
         conn = get_db()
