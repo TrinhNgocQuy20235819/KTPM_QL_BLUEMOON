@@ -19,7 +19,8 @@ from backend.helpers import (
     dict_from_row,
     send_json,
     get_caller_role,
-    revoke_user_sessions
+    revoke_user_sessions,
+    clear_all_sessions
 )
 
 ALL_10_TABLES = [
@@ -85,12 +86,24 @@ def create_user(handler, body):
     ho_ten = str(body.get("ho_ten") or body.get("fullname") or "").strip()
     vai_tro = str(body.get("vai_tro") or body.get("role") or "KE_TOAN").strip().upper()
     so_dien_thoai = str(body.get("so_dien_thoai") or body.get("phone") or "").strip()
-    ma_ho = body.get("ma_ho")
+    raw_ma_ho = body.get("ma_ho")
+    ma_ho = None
+    if raw_ma_ho is not None and str(raw_ma_ho).strip() != "":
+        try:
+            ma_ho = int(raw_ma_ho)
+        except (ValueError, TypeError):
+            return send_json(handler, {"success": False, "message": "Mã căn hộ không hợp lệ!"}, 400)
 
     if not ten_dang_nhap or not mat_khau or not ho_ten:
         return send_json(handler, {
             "success": False,
             "message": "Vui lòng nhập đầy đủ Tên đăng nhập, Mật khẩu và Họ tên cán bộ!"
+        }, 400)
+
+    if len(mat_khau) < 6:
+        return send_json(handler, {
+            "success": False,
+            "message": "Mật khẩu phải có độ dài tối thiểu 6 ký tự (BR-01)!"
         }, 400)
 
     if vai_tro not in ("ADMIN", "BAN_QUAN_TRI", "KE_TOAN", "CU_DAN"):
@@ -100,6 +113,12 @@ def create_user(handler, body):
         }, 400)
 
     conn = get_db()
+    if ma_ho is not None:
+        apt = conn.execute("SELECT ma_ho FROM HO_KHAU WHERE ma_ho = ?", (ma_ho,)).fetchone()
+        if not apt:
+            conn.close()
+            return send_json(handler, {"success": False, "message": f"Không tìm thấy căn hộ ma_ho={ma_ho}!"}, 404)
+
     try:
         cur = conn.cursor()
         cur.execute("""
@@ -297,6 +316,25 @@ def restore_database(handler, body):
     conn.isolation_level = None  # Quản lý Transaction thủ công (BEGIN IMMEDIATE / COMMIT / ROLLBACK)
     cursor = conn.cursor()
 
+    # Kiểm tra cột hợp lệ cho từng bảng trước khi mở giao dịch để tránh chèn cột rác/lỗi SQL
+    valid_cols_map = {}
+    for tbl in ALL_10_TABLES:
+        col_rows = cursor.execute(f"PRAGMA table_info({tbl});").fetchall()
+        valid_cols_map[tbl] = {r["name"] for r in col_rows}
+
+    for tbl_name in ALL_10_TABLES:
+        if tbl_name in data:
+            allowed_cols = valid_cols_map[tbl_name]
+            for row in data[tbl_name]:
+                unknown_cols = [c for c in row.keys() if c not in allowed_cols]
+                if unknown_cols:
+                    conn.close()
+                    return send_json(handler, {
+                        "success": False,
+                        "error_code": "ERR_INVALID_COLUMN_SCHEMA",
+                        "message": f"Bảng '{tbl_name}' chứa cột không hợp lệ: {', '.join(unknown_cols)}!"
+                    }, 400)
+
     try:
         cursor.execute("PRAGMA foreign_keys = ON;")
         cursor.execute("BEGIN IMMEDIATE;")
@@ -388,8 +426,35 @@ def restore_database(handler, body):
         if fk_errors:
             raise ValueError(f"Vi phạm ràng buộc khóa ngoại trong dữ liệu phục hồi: {len(fk_errors)} lỗi")
 
+        # Đồng bộ lại sqlite_sequence theo giá trị PK lớn nhất của từng bảng
+        pk_cols = {
+            "HO_KHAU": "ma_ho",
+            "NHAN_KHAU": "ma_nk",
+            "NGUOI_DUNG": "ma_tk",
+            "TAM_TRU_TAM_VANG": "ma_ttv",
+            "PHUONG_TIEN": "ma_pt",
+            "KHOAN_THU": "ma_kt",
+            "DOT_THU": "ma_dot",
+            "CHI_TIET_THU": "ma_ct",
+            "PHIEU_THU": "ma_pt",
+            "YEU_CAU_KIEN_NGHI": "ma_yc"
+        }
+        seq_exists = cursor.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+        ).fetchone()
+        if seq_exists:
+            cursor.execute("DELETE FROM sqlite_sequence;")
+            for tbl, pk in pk_cols.items():
+                max_row = cursor.execute(f"SELECT COALESCE(MAX({pk}), 0) AS m FROM {tbl};").fetchone()
+                if max_row and max_row["m"] > 0:
+                    cursor.execute(
+                        "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)",
+                        (tbl, max_row["m"])
+                    )
+
         cursor.execute("COMMIT;")
         conn.close()
+        clear_all_sessions()
         send_json(handler, {
             "success": True,
             "message": "Phục hồi cơ sở dữ liệu 2 giai đoạn (Two-Phase Atomic Restore) thành công 100%!"
