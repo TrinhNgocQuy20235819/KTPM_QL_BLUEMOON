@@ -48,6 +48,14 @@ def _require_bqt_write(handler, body, action_desc: str) -> bool:
 # ====================================================================
 def get_apartments(handler):
     """GET /api/apartments - Lấy danh sách căn hộ kèm chủ hộ, số nhân khẩu, số xe."""
+    role = get_caller_role(handler)
+    if role not in ("ADMIN", "BAN_QUAN_TRI", "KE_TOAN"):
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Tài khoản hoặc phiên làm việc không có quyền xem danh sách căn hộ!"
+        }, 403)
+
     conn = get_db()
     rows = conn.execute("""
         SELECT hk.*,
@@ -139,7 +147,8 @@ def update_apartment(handler, ma_ho, body):
     ngay_chuyen_den = str(body.get("ngay_chuyen_den") or existing["ngay_chuyen_den"]).strip()
     trang_thai = str(body.get("trang_thai") or existing["trang_thai"]).strip().upper()
     ghi_chu = body.get("ghi_chu", existing["ghi_chu"])
-    ma_chu_ho = body.get("ma_chu_ho", existing["ma_chu_ho"])
+    raw_chu_ho = body.get("ma_chu_ho", existing["ma_chu_ho"])
+    ma_chu_ho = None if raw_chu_ho in (None, "") else raw_chu_ho
 
     try:
         dien_tich_dec = Decimal(str(raw_dien_tich))
@@ -147,13 +156,25 @@ def update_apartment(handler, ma_ho, body):
             conn.close()
             return send_json(handler, {"success": False, "message": "Diện tích căn hộ phải lớn hơn 0!"}, 400)
         so_tang_int = int(so_tang)
+        if ma_chu_ho is not None:
+            ma_chu_ho = int(ma_chu_ho)
     except (InvalidOperation, ValueError, TypeError):
         conn.close()
-        return send_json(handler, {"success": False, "message": "Diện tích hoặc số tầng không hợp lệ!"}, 400)
+        return send_json(handler, {"success": False, "message": "Diện tích, số tầng hoặc mã chủ hộ không hợp lệ!"}, 400)
 
     if trang_thai not in ("DANG_O", "TRONG", "CHO_THUE"):
         conn.close()
         return send_json(handler, {"success": False, "message": "Trạng thái căn hộ không hợp lệ!"}, 400)
+
+    if ma_chu_ho is not None:
+        owner_nk = conn.execute("SELECT ma_nk, ma_ho FROM NHAN_KHAU WHERE ma_nk = ?", (ma_chu_ho,)).fetchone()
+        if not owner_nk or int(owner_nk["ma_ho"]) != int(ma_ho):
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "error_code": "ERR_INVALID_OWNER_APARTMENT",
+                "message": "Chủ hộ được gán (ma_chu_ho) phải là nhân khẩu đang cư trú tại chính căn hộ này (BR-04)!"
+            }, 400)
 
     try:
         conn.execute("""
@@ -228,10 +249,11 @@ def delete_apartment(handler, ma_ho):
 def get_residents(handler, query_params):
     """GET /api/residents - Lấy danh sách nhân khẩu (BQT, Admin, Kế toán)."""
     role = get_caller_role(handler)
-    if role == "CU_DAN":
+    if role not in ("ADMIN", "BAN_QUAN_TRI", "KE_TOAN"):
         return send_json(handler, {
             "success": False,
-            "message": "Từ chối truy cập (403): Cư dân không được phép tra cứu danh sách nhân khẩu toàn chung cư!"
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Phiên làm việc hoặc vai trò không được phép tra cứu danh sách nhân khẩu toàn chung cư!"
         }, 403)
 
     ma_ho = query_params.get("ma_ho", [None])[0]
@@ -332,6 +354,19 @@ def update_resident(handler, ma_nk, body):
     sdt = str(body.get("so_dien_thoai") if body.get("so_dien_thoai") is not None else (existing["so_dien_thoai"] or "")).strip()
     trang_thai = str(body.get("trang_thai") or existing["trang_thai"]).strip().upper()
 
+    if gioi_tinh not in ("NAM", "NU", "KHAC"):
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Giới tính không hợp lệ!"}, 400)
+
+    if trang_thai not in ("THUONG_TRU", "TAM_TRU", "TAM_VANG", "DA_CHUYEN_DI"):
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Trạng thái cư trú nhân khẩu không hợp lệ!"}, 400)
+
+    apt = conn.execute("SELECT ma_ho FROM HO_KHAU WHERE ma_ho = ?", (ma_ho,)).fetchone()
+    if not apt:
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Mã căn hộ mới không tồn tại!"}, 404)
+
     try:
         conn.execute("""
             UPDATE NHAN_KHAU
@@ -339,6 +374,12 @@ def update_resident(handler, ma_nk, body):
                 quan_he_chu_ho = ?, so_dien_thoai = ?, trang_thai = ?
             WHERE ma_nk = ?
         """, (ma_ho, ho_ten, so_cccd, ngay_sinh, gioi_tinh, quan_he, sdt, trang_thai, ma_nk))
+
+        if int(ma_ho) != int(existing["ma_ho"]) or quan_he != "Chủ hộ":
+            conn.execute(
+                "UPDATE HO_KHAU SET ma_chu_ho = NULL WHERE ma_ho = ? AND ma_chu_ho = ?",
+                (existing["ma_ho"], ma_nk)
+            )
 
         if quan_he == "Chủ hộ":
             conn.execute("UPDATE HO_KHAU SET ma_chu_ho = ? WHERE ma_ho = ?", (ma_nk, ma_ho))
@@ -383,10 +424,11 @@ def delete_resident(handler, ma_nk):
 def get_temporary(handler):
     """GET /api/temporary-residence - Lấy danh sách hồ sơ tạm trú, tạm vắng."""
     role = get_caller_role(handler)
-    if role == "CU_DAN":
+    if role not in ("ADMIN", "BAN_QUAN_TRI", "KE_TOAN"):
         return send_json(handler, {
             "success": False,
-            "message": "Từ chối truy cập (403): Cư dân không có quyền truy cập sổ tạm trú/tạm vắng toàn tòa nhà!"
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Phiên làm việc hoặc vai trò không có quyền truy cập sổ tạm trú/tạm vắng!"
         }, 403)
 
     conn = get_db()
@@ -470,6 +512,10 @@ def update_temporary(handler, ma_ttv, body):
     den_ngay = str(body.get("den_ngay") or existing["den_ngay"]).strip()
     ly_do = str(body.get("ly_do") if body.get("ly_do") is not None else (existing["ly_do"] or "")).strip()
 
+    if loai not in ("TAM_TRU", "TAM_VANG"):
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Loại biến động phải là TAM_TRU hoặc TAM_VANG!"}, 400)
+
     if den_ngay < tu_ngay:
         conn.close()
         return send_json(handler, {
@@ -483,6 +529,7 @@ def update_temporary(handler, ma_ttv, body):
         SET loai = ?, tu_ngay = ?, den_ngay = ?, ly_do = ?
         WHERE ma_ttv = ?
     """, (loai, tu_ngay, den_ngay, ly_do, ma_ttv))
+    conn.execute("UPDATE NHAN_KHAU SET trang_thai = ? WHERE ma_nk = ?", (loai, existing["ma_nk"]))
     conn.commit()
     conn.close()
     send_json(handler, {
@@ -498,12 +545,20 @@ def delete_temporary(handler, ma_ttv):
         return
 
     conn = get_db()
-    existing = conn.execute("SELECT ma_ttv FROM TAM_TRU_TAM_VANG WHERE ma_ttv = ?", (ma_ttv,)).fetchone()
+    existing = conn.execute("SELECT ma_ttv, ma_nk FROM TAM_TRU_TAM_VANG WHERE ma_ttv = ?", (ma_ttv,)).fetchone()
     if not existing:
         conn.close()
         return send_json(handler, {"success": False, "message": "Không tìm thấy bản ghi tạm trú/tạm vắng!"}, 404)
 
     conn.execute("DELETE FROM TAM_TRU_TAM_VANG WHERE ma_ttv = ?", (ma_ttv,))
+    remain = conn.execute("SELECT loai FROM TAM_TRU_TAM_VANG WHERE ma_nk = ? ORDER BY ma_ttv DESC LIMIT 1", (existing["ma_nk"],)).fetchone()
+    if remain:
+        conn.execute("UPDATE NHAN_KHAU SET trang_thai = ? WHERE ma_nk = ?", (remain["loai"], existing["ma_nk"]))
+    else:
+        conn.execute(
+            "UPDATE NHAN_KHAU SET trang_thai = 'THUONG_TRU' WHERE ma_nk = ? AND trang_thai IN ('TAM_TRU', 'TAM_VANG')",
+            (existing["ma_nk"],)
+        )
     conn.commit()
     conn.close()
     send_json(handler, {"success": True, "message": "Đã xóa bản ghi tạm trú / tạm vắng!"})
@@ -515,10 +570,11 @@ def delete_temporary(handler, ma_ttv):
 def get_vehicles(handler):
     """GET /api/vehicles - Lấy danh sách phương tiện gửi xe."""
     role = get_caller_role(handler)
-    if role == "CU_DAN":
+    if role not in ("ADMIN", "BAN_QUAN_TRI", "KE_TOAN"):
         return send_json(handler, {
             "success": False,
-            "message": "Từ chối truy cập (403): Cư dân chỉ được xem phương tiện của căn hộ mình trên Cổng Cư Dân!"
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Phiên làm việc hoặc vai trò không được phép xem danh sách phương tiện toàn chung cư!"
         }, 403)
 
     conn = get_db()
@@ -606,6 +662,15 @@ def update_vehicle(handler, ma_pt, body):
         conn.close()
         return send_json(handler, {"success": False, "message": "Loại phương tiện không hợp lệ!"}, 400)
 
+    if trang_thai not in ("DANG_GUI", "DA_HUY"):
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Trạng thái phương tiện phải là DANG_GUI hoặc DA_HUY!"}, 400)
+
+    apt = conn.execute("SELECT ma_ho FROM HO_KHAU WHERE ma_ho = ?", (ma_ho,)).fetchone()
+    if not apt:
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Không tìm thấy căn hộ sở hữu phương tiện!"}, 404)
+
     try:
         conn.execute("""
             UPDATE PHUONG_TIEN
@@ -650,6 +715,14 @@ def delete_vehicle(handler, ma_pt):
 # ====================================================================
 def get_fees(handler):
     """GET /api/fees - Lấy danh mục các khoản thu và đơn giá."""
+    role = get_caller_role(handler)
+    if role == "INVALID_TOKEN":
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_UNAUTHORIZED",
+            "message": "Phiên làm việc không hợp lệ hoặc đã bị thu hồi!"
+        }, 401)
+
     conn = get_db()
     rows = conn.execute("SELECT * FROM KHOAN_THU ORDER BY ma_kt ASC").fetchall()
     conn.close()
@@ -727,6 +800,18 @@ def update_fee(handler, ma_kt, body):
     raw_don_gia = body.get("don_gia", existing["don_gia"])
     ghi_chu = str(body.get("ghi_chu") if body.get("ghi_chu") is not None else (existing["ghi_chu"] or "")).strip()
     trang_thai = str(body.get("trang_thai") or existing["trang_thai"]).strip().upper()
+
+    if loai not in ("BAT_BUOC", "TU_NGUYEN", "THU_HO"):
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Phân loại khoản thu không hợp lệ!"}, 400)
+
+    if cach_tinh not in ("THEO_DIEN_TICH", "THEO_XE_MAY", "THEO_O_TO", "THEO_XE_DAP_DIEN", "THEO_HO", "NHAP_TAY"):
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Công thức tính phí không hợp lệ!"}, 400)
+
+    if trang_thai not in ("DANG_AP_DUNG", "NGUNG_AP_DUNG"):
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Trạng thái khoản thu phải là DANG_AP_DUNG hoặc NGUNG_AP_DUNG!"}, 400)
 
     try:
         don_gia_int = int(Decimal(str(raw_don_gia)))
@@ -904,7 +989,7 @@ def review_proposal(handler, body):
     existing_reply = (existing["phan_hoi"] or "").strip()
 
     # Kiểm tra BR-15: Chỉ BAN_QUAN_TRI mới có quyền trả lời kiến nghị (ghi/thay đổi phan_hoi)
-    if role == "ADMIN" and phan_hoi and phan_hoi != existing_reply:
+    if role == "ADMIN" and raw_phan_hoi is not None and phan_hoi != existing_reply:
         conn.close()
         return send_json(handler, {
             "success": False,
