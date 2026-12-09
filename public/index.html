@@ -86,10 +86,10 @@
                     <span>Duyệt Đề Xuất & Kiến Nghị</span>
                 </a>
 
-                <div class="menu-category" data-roles="ADMIN">QUẢN TRỊ HỆ THỐNG</div>
-                <a class="nav-item" data-tab="tab-users" data-roles="ADMIN">
+                <div class="menu-category" data-roles="ADMIN,BAN_QUAN_TRI">QUẢN TRỊ HỆ THỐNG</div>
+                <a class="nav-item" data-tab="tab-users" data-roles="ADMIN,BAN_QUAN_TRI">
                     <span class="icon">🛡️</span>
-                    <span>Phân quyền cán bộ (UC11)</span>
+                    <span>Tài khoản & Phê duyệt (UC11)</span>
                 </a>
                 <a class="nav-item" data-tab="tab-system" data-roles="ADMIN">
                     <span class="icon">💾</span>
@@ -596,7 +596,7 @@
                         <div class="panel-header">
                             <div class="panel-title">🛡️ Quản Lý Cán Bộ & Phân Quyền Vai Trò (RBAC)</div>
                             <div class="panel-actions">
-                                <button class="btn btn-primary" id="btn-add-user">+ Cấp tài khoản mới</button>
+                                <button class="btn btn-primary" id="btn-add-user" data-roles="ADMIN">+ Cấp tài khoản cán bộ</button>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -961,8 +961,12 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Số CCCD/Định danh</label>
-                            <input type="text" class="form-control" name="so_cccd" placeholder="12 chữ số">
+                            <label class="form-label">Số CCCD / Định danh cá nhân</label>
+                            <input type="text" class="form-control" name="so_cccd" placeholder="001090xxxxxx">
+                        </div>
+
+                        <div style="background: var(--bg-subtle); padding: 12px 14px; border-radius: var(--radius-md); font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px; border-left: 3px solid var(--primary);">
+                      ℹ️   <strong>Quy định xác thực Chủ hộ (UC01):</strong> Hệ thống sẽ đối chiếu Số căn hộ, Họ tên, SĐT và CCCD với hồ sơ Chủ hộ trong tòa nhà. Sau khi đăng ký, tài khoản ở trạng thái <strong>Chờ phê duyệt</strong> và sẽ hoạt động ngay sau khi BQT / Admin kích hoạt.
                         </div>
                     </div>
                     <div class="form-row">
@@ -1479,14 +1483,14 @@
                                 <span class="q-role">Toàn quyền hệ thống</span>
                             </div>
                         </button>
-                        <button class="quick-btn bqt" type="button" onclick="quickLogin('bqt_truongban', 'bqt123')">
+                        <button class="quick-btn bqt" type="button" onclick="quickLogin('bqt', 'bqt123')">
                             <span class="q-icon">🏢</span>
                             <div class="q-info">
                                 <span class="q-name">Ban Quản Trị</span>
                                 <span class="q-role">Quản lý dân cư, xe</span>
                             </div>
                         </button>
-                        <button class="quick-btn ketoan" type="button" onclick="quickLogin('ketoan_minh', 'ketoan123')">
+                        <button class="quick-btn ketoan" type="button" onclick="quickLogin('ketoan', 'ketoan123')">
                             <span class="q-icon">💼</span>
                             <div class="q-info">
                                 <span class="q-name">Kế Toán</span>
@@ -1557,12 +1561,12 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Số CCCD / Định danh cá nhân (12 chữ số)</label>
-                        <input type="text" class="form-control" id="reg-cccd" placeholder="001090xxxxxx">
+                        <label class="form-label">Số CCCD / Định danh cá nhân Chủ hộ (12 chữ số) *</label>
+                        <input type="text" class="form-control" id="reg-cccd" placeholder="001078001122" required>
                     </div>
 
                     <div style="background: var(--bg-subtle); padding: 12px 14px; border-radius: var(--radius-md); font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px; border-left: 3px solid var(--primary);">
-                        ℹ️ <strong>Quy định bảo mật:</strong> Sau khi đăng ký thành công, tài khoản sẽ được cấp quyền <strong>CƯ DÂN</strong>. Bạn chỉ có quyền xem thông tin căn hộ, xe cộ, thành viên gia đình mình, đóng tiền qua VietQR 24/7 và tải biên lai.
+                        ℹ️ <strong>Quy định xác thực Chủ hộ (UC01):</strong> Hệ thống sẽ đối chiếu Số căn hộ, Họ tên, SĐT và CCCD với hồ sơ Chủ hộ trong tòa nhà. Sau khi đăng ký, tài khoản ở trạng thái <strong>Chờ phê duyệt</strong> và sẽ hoạt động ngay sau khi BQT / Admin kích hoạt.
                     </div>
 
                     <button type="submit" class="btn btn-success btn-block btn-lg" id="btn-submit-register" style="width: 100%;">

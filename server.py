@@ -18,6 +18,7 @@ import sys
 import urllib.parse
 from datetime import datetime, date
 import mimetypes
+import auth_handler
 
 # Đảm bảo in tiếng Việt trên console Windows không bị lỗi bảng mã cp1252
 if sys.platform == "win32":
@@ -57,7 +58,7 @@ def init_database():
         vai_tro TEXT NOT NULL CHECK(vai_tro IN ('ADMIN', 'BAN_QUAN_TRI', 'KE_TOAN', 'CU_DAN')),
         ma_ho INTEGER,
         so_dien_thoai TEXT,
-        trang_thai TEXT NOT NULL DEFAULT 'HOAT_DONG' CHECK(trang_thai IN ('HOAT_DONG', 'KHOA')),
+        trang_thai TEXT NOT NULL DEFAULT 'HOAT_DONG' CHECK(trang_thai IN ('CHO_DUYET', 'HOAT_DONG', 'KHOA')),
         ngay_tao TEXT DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY(ma_ho) REFERENCES HO_KHAU(ma_ho) ON DELETE SET NULL
     )
@@ -203,50 +204,19 @@ def init_database():
         FOREIGN KEY(ma_ho) REFERENCES HO_KHAU(ma_ho) ON DELETE CASCADE
     )
     """)
-
-    # Tự động tạo dữ liệu mẫu cho YEU_CAU_KIEN_NGHI nếu bảng chưa có dữ liệu
-    cursor.execute("SELECT COUNT(*) as cnt FROM YEU_CAU_KIEN_NGHI")
-    if cursor.fetchone()['cnt'] == 0:
-        cursor.execute("SELECT ma_ho, so_can_ho FROM HO_KHAU WHERE so_can_ho IN ('A1205', 'B1104', 'B0402', 'A1801', 'C0502')")
-        ho_map = {r['so_can_ho']: r['ma_ho'] for r in cursor.fetchall()}
-        
-        sample_proposals = [
-            (ho_map.get('A1205', 6), 'Đề nghị thay bóng đèn chiếu sáng hành lang tầng 12 tháp A', 'SUA_CHUA',
-             'Bóng đèn hành lang ngay trước cửa phòng 1205 bị chớp tắt liên tục từ tối qua, đề nghị BQT cử kỹ thuật kiểm tra thay thế.',
-             '2026-11-15 08:30:00', 'Nguyễn Văn An', 'DA_DUYET',
-             'BQT đã tiếp nhận đề xuất và chuyển cho bộ phận kỹ thuật điện tòa nhà xử lý trong chiều nay.', '2026-11-15 09:15:00', 'Bùi Minh Tuấn (BQT)'),
-            
-            (ho_map.get('B1104', 18), 'Đăng ký cấp thêm 01 thẻ cư dân thang máy cho người thân', 'TIEN_ICH',
-             'Gia đình tôi mới có em gái chuyển lên học đại học ở cùng, xin đăng ký cấp thêm 01 thẻ từ thang máy.',
-             '2026-11-16 10:00:00', 'Trịnh Ngọc Quý', 'CHO_DUYET',
-             None, None, None),
-
-            (ho_map.get('B0402', 13), 'Kiểm tra áp lực nước sinh hoạt giờ cao điểm buổi tối', 'SUA_CHUA',
-             'Khung giờ 18h30 - 20h hàng ngày nước xả vòi sen rất yếu, mong BQT và kỹ thuật kiểm tra lại máy bơm tăng áp tầng 4.',
-             '2026-11-14 19:40:00', 'Phạm Quỳnh Nga', 'DANG_XU_LY',
-             'Tổ kỹ thuật đang đo áp lực đường ống trục đứng và bảo trì van điều áp.', '2026-11-15 08:00:00', 'Admin Hệ Thống'),
-
-            (ho_map.get('A1801', 10), 'Đề xuất bổ sung camera an ninh và ghế đá khu vực sân chơi trẻ em', 'AN_NINH',
-             'Khu vực sân chơi chung tầng 1 góc tháp A vào buổi chiều rất đông các cháu nhỏ vui chơi, đề xuất BQT lắp thêm camera và ghế nghỉ.',
-             '2026-11-10 14:20:00', 'Vương Đình Quang', 'DA_XU_LY',
-             'BQT đã hoàn thành lắp đặt camera an ninh góc sân chơi và bổ sung 2 ghế đá vào ngày 12/11/2026.', '2026-11-12 16:30:00', 'Bùi Minh Tuấn (BQT)'),
-
-            (ho_map.get('C0502', 24), 'Thắc mắc về chỉ số tiền điện thu hộ kỳ tháng 10/2026', 'THU_PHI',
-             'Chỉ số điện gia đình dùng trong tháng 10 tăng so với tháng 9, đề nghị kiểm tra lại công tơ điện tử.',
-             '2026-11-11 09:10:00', 'Lê Đức Minh', 'TU_CHOI',
-             'BQT và Kế toán đã cùng cán bộ EVN đối soát niêm chì và chỉ số công tơ điện tử, kết quả hoàn toàn trùng khớp với hóa đơn.', '2026-11-12 10:00:00', 'Kế toán Nguyễn Hồng Minh')
-        ]
-        cursor.executemany("""
-        INSERT INTO YEU_CAU_KIEN_NGHI (ma_ho, tieu_de, loai_yeu_cau, noi_dung, ngay_gui, nguoi_gui, trang_thai, phan_hoi, ngay_duyet, nguoi_duyet)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, sample_proposals)
+    
+    # Đảm bảo toàn bộ mật khẩu trong NGUOI_DUNG đều đã được băm (BR-01)
+    unhashed = cursor.execute("SELECT ma_tk, mat_khau FROM NGUOI_DUNG WHERE mat_khau NOT LIKE 'pbkdf2:sha256:%'").fetchall()
+    for row in unhashed:
+        cursor.execute("UPDATE NGUOI_DUNG SET mat_khau = ? WHERE ma_tk = ?", (auth_handler.hash_password(row['mat_khau']), row['ma_tk']))
+    if unhashed:
         conn.commit()
 
     # Kiểm tra xem đã có dữ liệu mẫu mở rộng chưa (nếu < 20 căn hộ thì nạp CSDL đầy đủ)
     cursor.execute("SELECT COUNT(*) as cnt FROM HO_KHAU")
     if cursor.fetchone()['cnt'] < 20:
         # Xóa sạch dữ liệu cũ theo thứ tự khóa ngoại
-        for t in ['PHIEU_THU', 'CHI_TIET_THU', 'DOT_THU', 'KHOAN_THU', 'PHUONG_TIEN', 'TAM_TRU_TAM_VANG', 'NHAN_KHAU', 'NGUOI_DUNG', 'HO_KHAU']:
+        for t in ['YEU_CAU_KIEN_NGHI','PHIEU_THU', 'CHI_TIET_THU', 'DOT_THU', 'KHOAN_THU', 'PHUONG_TIEN', 'TAM_TRU_TAM_VANG', 'NHAN_KHAU', 'NGUOI_DUNG', 'HO_KHAU']:
             cursor.execute(f"DELETE FROM {t}")
         try:
             cursor.execute("DELETE FROM sqlite_sequence")
@@ -383,23 +353,24 @@ def init_database():
 
         # 3. BẢNG NGUOI_DUNG (Cán bộ & Cư dân đại diện các tháp)
         users = [
-            ('admin', 'admin123', 'Quản trị viên Hệ thống', 'ADMIN', None, '0901234567'),
-            ('bqt_truongban', 'bqt123', 'Trưởng Ban Quản Trị (Hoàng Gia Bảo)', 'BAN_QUAN_TRI', None, '0944333222'),
-            ('bqt_phoban', 'bqt123', 'Phó Ban Quản Trị (Lê Hoàng Long)', 'BAN_QUAN_TRI', None, '0988777666'),
-            ('ketoan_minh', 'ketoan123', 'Kế toán trưởng Nguyễn Hồng Minh', 'KE_TOAN', None, '0987654321'),
-            ('ketoan_thu', 'ketoan123', 'Thu ngân viên Trần Thị Mai', 'KE_TOAN', None, '0911222444'),
-            ('cudan_a1205', '123456', 'Nguyễn Văn An (Chủ hộ A1205)', 'CU_DAN', 6, '0911222333'),
-            ('cudan_a0801', '123456', 'Đỗ Văn Minh (Chủ hộ A0801)', 'CU_DAN', 4, '0913888999'),
-            ('cudan_a1801', '123456', 'Vương Đình Quang (Chủ hộ A1801)', 'CU_DAN', 10, '0918188000'),
-            ('cudan_b0402', '123456', 'Phạm Quỳnh Nga (Chủ hộ B0402)', 'CU_DAN', 13, '0977666555'),
-            ('cudan_b0403', '123456', 'Vũ Đức Thành (Chủ hộ B0403)', 'CU_DAN', 14, '0966555444'),
-            ('cudan_b1104', '123456', 'Trịnh Ngọc Quý (Chủ hộ B1104)', 'CU_DAN', 18, '0911011401'),
-            ('cudan_c0501', '123456', 'Phan Hồng Nhung (Chủ hộ C0501)', 'CU_DAN', 22, '0905005501'),
-            ('cudan_c1501', '123456', 'Hoàng Gia Bảo (Chủ hộ C1501)', 'CU_DAN', 27, '0944333222'),
-            ('cudan_c1703', '123456', 'Dương Minh Tuấn (Chủ hộ C1703)', 'CU_DAN', 29, '0917017031')
+            ('admin', 'admin123', 'Admin Hệ Thống', 'ADMIN', None, '0901000001'),
+            ('bqt', 'bqt123', 'Bùi Minh Tuấn (BQT)', 'BAN_QUAN_TRI', None, '0902000002'),
+            ('bqt_lan', 'bqt123', 'Nguyễn Thị Lan (BQT)', 'BAN_QUAN_TRI', None, '0902000003'),
+            ('ketoan', 'ketoan123', 'Nguyễn Hồng Minh (Kế toán)', 'KE_TOAN', None, '0903000004'),
+            ('cudan_a1205', '123456', 'Nguyễn Văn An', 'CU_DAN', 6, '0911222333'),
+            ('cudan_b1104', '123456', 'Trịnh Ngọc Quý', 'CU_DAN', 18, '0911011401'),
+            ('cudan_b0402', '123456', 'Phạm Quỳnh Nga', 'CU_DAN', 13, '0977666555'),
+            ('cudan_a1801', '123456', 'Vương Đình Quang', 'CU_DAN', 10, '0918188000'),
+            ('cudan_c0802', '123456', 'Bạch Quốc Huy', 'CU_DAN', 24, '0982008821')
         ]
-        cursor.executemany("INSERT INTO NGUOI_DUNG (ten_dang_nhap, mat_khau, ho_ten, vai_tro, ma_ho, so_dien_thoai) VALUES (?, ?, ?, ?, ?, ?)", users)
-
+        hashed_users = [
+            (u[0], auth_handler.hash_password(u[1]), u[2], u[3], u[4], u[5])
+            for u in users
+        ]
+        cursor.executemany(
+            "INSERT INTO NGUOI_DUNG (ten_dang_nhap, mat_khau, ho_ten, vai_tro, ma_ho, so_dien_thoai) VALUES (?, ?, ?, ?, ?, ?)",
+            hashed_users,
+        )       
         # 4. BẢNG PHUONG_TIEN (49 phương tiện)
         vehicles = [
             (1, 'XE_MAY', '29B1-123.45', 'Honda AirBlade'), (1, 'XE_MAY', '29B1-234.56', 'Honda Vision'),
@@ -550,7 +521,44 @@ def init_database():
 
         conn.commit()
         print("[OK] Đã tự động khởi tạo cơ sở dữ liệu mở rộng Blue Moon (29 căn hộ, 80 cư dân, 49 xe)!")
+    
+    cursor.execute("SELECT COUNT(*) as cnt FROM YEU_CAU_KIEN_NGHI")
+    if cursor.fetchone()['cnt'] == 0:
+        cursor.execute("SELECT ma_ho, so_can_ho FROM HO_KHAU WHERE so_can_ho IN ('A1205', 'B1104', 'B0402', 'A1801', 'C0802')")
+        ho_map = {r['so_can_ho']: r['ma_ho'] for r in cursor.fetchall()}
 
+        sample_proposals = [
+            (ho_map.get('A1205', 6), 'Đề nghị thay bóng đèn chiếu sáng hành lang tầng 12 tháp A', 'SUA_CHUA',
+             'Bóng đèn hành lang ngay trước cửa phòng 1205 bị chớp tắt liên tục từ tối qua, đề nghị BQT cử kỹ thuật kiểm tra thay thế.',
+             '2026-11-15 08:30:00', 'Nguyễn Văn An', 'DA_DUYET',
+             'BQT đã tiếp nhận đề xuất và chuyển cho bộ phận kỹ thuật điện tòa nhà xử lý trong chiều nay.', '2026-11-15 09:15:00', 'Bùi Minh Tuấn (BQT)'),
+
+            (ho_map.get('B1104', 18), 'Đăng ký cấp thêm 01 thẻ cư dân thang máy cho người thân', 'TIEN_ICH',
+             'Gia đình tôi mới có em gái chuyển lên học đại học ở cùng, xin đăng ký cấp thêm 01 thẻ từ thang máy.',
+             '2026-11-16 10:00:00', 'Trịnh Ngọc Quý', 'CHO_DUYET',
+             None, None, None),
+
+            (ho_map.get('B0402', 13), 'Kiểm tra áp lực nước sinh hoạt giờ cao điểm buổi tối', 'SUA_CHUA',
+             'Khung giờ 18h30 - 20h hàng ngày nước xả vòi sen rất yếu, mong BQT và kỹ thuật kiểm tra lại máy bơm tăng áp tầng 4.',
+             '2026-11-14 19:40:00', 'Phạm Quỳnh Nga', 'DANG_XU_LY',
+             'Tổ kỹ thuật đang đo áp lực đường ống trục đứng và bảo trì van điều áp.', '2026-11-15 08:00:00', 'Admin Hệ Thống'),
+
+            (ho_map.get('A1801', 10), 'Đề xuất bổ sung camera an ninh và ghế đá khu vực sân chơi trẻ em', 'AN_NINH',
+             'Khu vực sân chơi chung tầng 1 góc tháp A vào buổi chiều rất đông các cháu nhỏ vui chơi, đề xuất BQT lắp thêm camera và ghế nghỉ.',
+             '2026-11-10 14:20:00', 'Vương Đình Quang', 'DA_XU_LY',
+             'BQT đã hoàn thành lắp đặt camera an ninh góc sân chơi và bổ sung 2 ghế đá vào ngày 12/11/2026.', '2026-11-12 16:30:00', 'Bùi Minh Tuấn (BQT)'),
+
+            (ho_map.get('C0802', 24), 'Thắc mắc về chỉ số tiền điện thu hộ kỳ tháng 10/2026', 'THU_PHI',
+             'Chỉ số điện gia đình dùng trong tháng 10 tăng so với tháng 9, đề nghị kiểm tra lại công tơ điện tử.',
+             '2026-11-11 09:10:00', 'Bạch Quốc Huy', 'TU_CHOI',
+             'BQT và Kế toán đã cùng cán bộ EVN đối soát niêm chì và chỉ số công tơ điện tử, kết quả hoàn toàn trùng khớp với hóa đơn.', '2026-11-12 10:00:00', 'Kế toán Nguyễn Hồng Minh')
+        ]
+        cursor.executemany("""
+        INSERT INTO YEU_CAU_KIEN_NGHI (ma_ho, tieu_de, loai_yeu_cau, noi_dung, ngay_gui, nguoi_gui, trang_thai, phan_hoi, ngay_duyet, nguoi_duyet)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, sample_proposals)
+        conn.commit()
+    
     conn.close()
 
 # ====================================================================
@@ -583,12 +591,18 @@ class BlueMoonRequestHandler(http.server.BaseHTTPRequestHandler):
             return json.loads(body.decode('utf-8'))
         return {}
 
+    def get_current_user(self, conn=None):
+        """Lấy thông tin user xác thực từ Authorization Bearer Token."""
+        return auth_handler.get_authenticated_user(self.headers, conn)
+
     def get_caller_role(self, body=None):
-        """Xác định vai trò của người gọi API từ Header HTTP hoặc Request Payload"""
-        role = self.headers.get('X-User-Role')
-        if not role and body and isinstance(body, dict):
-            role = body.get('caller_role') or body.get('user_role') or body.get('role')
-        return (role or '').strip().upper()
+        """Lấy vai trò tin cậy từ phiên máy chủ (không tin header giả mạo)."""
+        conn = get_db()
+        user = self.get_current_user(conn)
+        conn.close()
+        if user:
+            return user['vai_tro']
+        return ''
 
     # ----------------------------------------------------------------
     # XỬ LÝ GET REQUEST
@@ -597,7 +611,11 @@ class BlueMoonRequestHandler(http.server.BaseHTTPRequestHandler):
         parsed_url = urllib.parse.urlparse(self.path)
         path = parsed_url.path
         query_params = urllib.parse.parse_qs(parsed_url.query)
-
+        if path == '/api/auth/me':
+            res, status = auth_handler.handle_me(self.headers, get_db)
+            self.send_json(res, status)
+            return
+        
         # 1. API: Danh sách Căn hộ / Hộ khẩu (UC02)
         if path == '/api/apartments':
             conn = get_db()
@@ -1007,102 +1025,18 @@ class BlueMoonRequestHandler(http.server.BaseHTTPRequestHandler):
 
         # 1. API: Đăng nhập (UC01)
         if path == '/api/auth/login':
-            username = body.get('username', '').strip()
-            password = body.get('password', '').strip()
-            conn = get_db()
-            cursor = conn.cursor()
-            user = cursor.execute("""
-            SELECT ma_tk, ten_dang_nhap, ho_ten, vai_tro, ma_ho, trang_thai 
-            FROM NGUOI_DUNG 
-            WHERE ten_dang_nhap = ? AND mat_khau = ?
-            """, (username, password)).fetchone()
-            conn.close()
-
-            if user:
-                if user['trang_thai'] == 'KHOA':
-                    self.send_json({"success": False, "message": "Tài khoản của bạn đã bị khóa bởi Quản trị viên!"}, 403)
-                else:
-                    self.send_json({
-                        "success": True,
-                        "message": "Đăng nhập thành công!",
-                        "user": dict(user)
-                    })
-            else:
-                self.send_json({"success": False, "message": "Tên đăng nhập hoặc mật khẩu không chính xác!"}, 401)
+            res, status = auth_handler.handle_login(body, get_db)
+            self.send_json(res, status)
             return
 
-        # 1b. API: Đăng ký tài khoản mới (Dành cho Cư dân & Người dùng mới)
         elif path == '/api/auth/register':
-            username = body.get('username', '').strip()
-            password = body.get('password', '').strip()
-            fullname = body.get('fullname', '').strip()
-            phone = body.get('phone', '').strip()
-            so_can_ho = body.get('so_can_ho', '').strip().upper()
-            role = body.get('role', 'CU_DAN')
-            so_cccd = body.get('so_cccd', '').strip() or None
+            res, status = auth_handler.handle_register(body, get_db)
+            self.send_json(res, status)
+            return
 
-            if not username or not password or not fullname:
-                self.send_json({"success": False, "message": "Vui lòng nhập đầy đủ Tên đăng nhập, Mật khẩu và Họ tên!"}, 400)
-                return
-
-            if len(password) < 6:
-                self.send_json({"success": False, "message": "Mật khẩu bảo mật phải có ít nhất 6 ký tự!"}, 400)
-                return
-
-            conn = get_db()
-            cursor = conn.cursor()
-
-            existing = cursor.execute("SELECT ma_tk FROM NGUOI_DUNG WHERE ten_dang_nhap = ?", (username,)).fetchone()
-            if existing:
-                conn.close()
-                self.send_json({"success": False, "message": f"Tên đăng nhập '{username}' đã được đăng ký! Vui lòng chọn tên khác."}, 400)
-                return
-
-            ma_ho = None
-            if so_can_ho:
-                ho = cursor.execute("SELECT ma_ho FROM HO_KHAU WHERE so_can_ho = ?", (so_can_ho,)).fetchone()
-                if ho:
-                    ma_ho = ho['ma_ho']
-                else:
-                    cursor.execute("""
-                    INSERT INTO HO_KHAU (so_can_ho, dien_tich, so_tang, trang_thai, ngay_chuyen_den)
-                    VALUES (?, ?, ?, 'DANG_O', CURRENT_DATE)
-                    """, (so_can_ho, 75.0, 1))
-                    ma_ho = cursor.lastrowid
-
-            try:
-                cursor.execute("""
-                INSERT INTO NGUOI_DUNG (ten_dang_nhap, mat_khau, ho_ten, vai_tro, ma_ho, so_dien_thoai, trang_thai)
-                VALUES (?, ?, ?, ?, ?, ?, 'HOAT_DONG')
-                """, (username, password, fullname, role, ma_ho, phone))
-                new_user_id = cursor.lastrowid
-
-                # Tự động đồng bộ vào danh sách nhân khẩu nếu là cư dân
-                if role == 'CU_DAN' and ma_ho:
-                    nk = cursor.execute("SELECT ma_nk FROM NHAN_KHAU WHERE ma_ho = ? AND ho_ten = ?", (ma_ho, fullname)).fetchone()
-                    if not nk:
-                        cursor.execute("""
-                        INSERT INTO NHAN_KHAU (ma_ho, ho_ten, ngay_sinh, gioi_tinh, so_cccd, quan_he_chu_ho, so_dien_thoai)
-                        VALUES (?, ?, '1990-01-01', 'NAM', ?, 'Chủ hộ', ?)
-                        """, (ma_ho, fullname, so_cccd, phone))
-                        new_nk_id = cursor.lastrowid
-                        cursor.execute("UPDATE HO_KHAU SET ma_chu_ho = ? WHERE ma_ho = ? AND (ma_chu_ho IS NULL OR ma_chu_ho = '')", (new_nk_id, ma_ho))
-
-                conn.commit()
-                created = cursor.execute("""
-                SELECT ma_tk, ten_dang_nhap, ho_ten, vai_tro, ma_ho, so_dien_thoai, trang_thai
-                FROM NGUOI_DUNG WHERE ma_tk = ?
-                """, (new_user_id,)).fetchone()
-                conn.close()
-
-                self.send_json({
-                    "success": True,
-                    "message": f"Chúc mừng! Đăng ký tài khoản '{username}' thành công!",
-                    "user": dict(created)
-                }, 201)
-            except Exception as e:
-                conn.close()
-                self.send_json({"success": False, "message": f"Lỗi đăng ký tài khoản: {str(e)}"}, 500)
+        elif path == '/api/auth/logout':
+            res, status = auth_handler.handle_logout(self.headers)
+            self.send_json(res, status)
             return
 
         # 2. API: Thêm Căn hộ mới (UC02 - BQT & Admin)
@@ -1492,6 +1426,9 @@ class BlueMoonRequestHandler(http.server.BaseHTTPRequestHandler):
 
         # 10. API: Thêm Người dùng cán bộ (UC11)
         elif path == '/api/users':
+            if self.get_caller_role() != 'ADMIN':
+                self.send_json({"success": False, "message": "Chỉ Quản trị viên (ADMIN) mới có quyền tạo tài khoản cán bộ!"}, 403)
+                return
             username = body.get('ten_dang_nhap', '').strip()
             password = body.get('mat_khau', '123456').strip()
             fullname = body.get('ho_ten', '').strip()
@@ -1501,20 +1438,23 @@ class BlueMoonRequestHandler(http.server.BaseHTTPRequestHandler):
             if not username or not fullname:
                 self.send_json({"success": False, "message": "Tên đăng nhập và họ tên là bắt buộc!"}, 400)
                 return
+            if len(password) < 6:
+                self.send_json({"success": False, "message": "Mật khẩu phải có tối thiểu 6 ký tự!"}, 400)
+                return
 
             conn = get_db()
             cursor = conn.cursor()
             try:
                 cursor.execute("""
-                INSERT INTO NGUOI_DUNG (ten_dang_nhap, mat_khau, ho_ten, vai_tro, so_dien_thoai)
-                VALUES (?, ?, ?, ?, ?)
-                """, (username, password, fullname, role, phone))
+                INSERT INTO NGUOI_DUNG (ten_dang_nhap, mat_khau, ho_ten, vai_tro, so_dien_thoai, trang_thai)
+                VALUES (?, ?, ?, ?, ?, 'HOAT_DONG')
+                """, (username, auth_handler.hash_password(password), fullname, role, phone))
                 conn.commit()
                 conn.close()
-                self.send_json({"success": True, "message": f"Đã tạo tài khoản cho {fullname} thành công!"})
+                self.send_json({"success": True, "message": f"Đã tạo tài khoản cán bộ cho {fullname} thành công!"}, 201)
             except sqlite3.IntegrityError:
                 conn.close()
-                self.send_json({"success": False, "message": f"Tên đăng nhập '{username}' đã tồn tại!"}, 400)
+                self.send_json({"success": False, "message": f"Tên đăng nhập '{username}' đã tồn tại!"}, 409)
             return
 
         # 11. API: Khôi phục CSDL từ JSON (UC12)
@@ -1761,22 +1701,58 @@ class BlueMoonRequestHandler(http.server.BaseHTTPRequestHandler):
         parsed_url = urllib.parse.urlparse(self.path)
         path = parsed_url.path
         body = self.get_post_data()
+        caller_role = self.get_caller_role()
 
-        # Khóa / Mở khóa tài khoản (UC11)
-        if path.startswith('/api/users/') and path.endswith('/toggle'):
-            parts = path.split('/')
-            ma_tk = int(parts[3])
+        # 1. Phê duyệt tài khoản Chủ hộ mới đăng ký (CHO_DUYET -> HOAT_DONG) (UC01 / UC11)
+        if path.startswith('/api/users/') and path.endswith('/approve'):
+            if caller_role not in ('ADMIN', 'BAN_QUAN_TRI'):
+                self.send_json({"success": False, "message": "Chỉ Ban Quản Trị hoặc Admin mới có quyền phê duyệt tài khoản Chủ hộ!"}, 403)
+                return
+            ma_tk = int(path.split('/')[3])
             conn = get_db()
             cursor = conn.cursor()
-            user = cursor.execute("SELECT trang_thai FROM NGUOI_DUNG WHERE ma_tk = ?", (ma_tk,)).fetchone()
+            user = cursor.execute("SELECT ma_tk, ten_dang_nhap, trang_thai FROM NGUOI_DUNG WHERE ma_tk = ?", (ma_tk,)).fetchone()
+            if not user:
+                conn.close()
+                self.send_json({"success": False, "message": "Không tìm thấy tài khoản"}, 404)
+                return
+            if user['trang_thai'] != 'CHO_DUYET':
+                conn.close()
+                self.send_json({"success": False, "message": "Tài khoản này không ở trạng thái chờ duyệt!"}, 409)
+                return
+
+            cursor.execute("UPDATE NGUOI_DUNG SET trang_thai = 'HOAT_DONG' WHERE ma_tk = ?", (ma_tk,))
+            conn.commit()
+            conn.close()
+            self.send_json({"success": True, "message": f"Đã phê duyệt kích hoạt tài khoản '{user['ten_dang_nhap']}' thành công!"})
+            return
+
+        # 2. Khóa / Mở khóa tài khoản (UC11)
+        if path.startswith('/api/users/') and path.endswith('/toggle'):
+            if caller_role != 'ADMIN':
+                self.send_json({"success": False, "message": "Chỉ Quản trị viên (ADMIN) mới có quyền khóa/mở khóa tài khoản!"}, 403)
+                return
+            ma_tk = int(path.split('/')[3])
+            conn = get_db()
+            cursor = conn.cursor()
+            user = cursor.execute("SELECT ten_dang_nhap, trang_thai FROM NGUOI_DUNG WHERE ma_tk = ?", (ma_tk,)).fetchone()
             if not user:
                 conn.close()
                 self.send_json({"success": False, "message": "Không tìm thấy người dùng"}, 404)
                 return
+            if user['ten_dang_nhap'] == 'admin':
+                conn.close()
+                self.send_json({"success": False, "message": "Không được phép khóa tài khoản Admin gốc của hệ thống!"}, 403)
+                return
+
             new_status = 'KHOA' if user['trang_thai'] == 'HOAT_DONG' else 'HOAT_DONG'
             cursor.execute("UPDATE NGUOI_DUNG SET trang_thai = ? WHERE ma_tk = ?", (new_status, ma_tk))
             conn.commit()
             conn.close()
+
+            if new_status == 'KHOA':
+                auth_handler.revoke_user_sessions(ma_tk)
+
             self.send_json({"success": True, "message": f"Đã chuyển trạng thái tài khoản sang {new_status}"})
             return
 

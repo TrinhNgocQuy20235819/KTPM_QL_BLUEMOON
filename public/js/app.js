@@ -56,7 +56,7 @@ const ROLE_PERMISSIONS = {
         badgeClass: 'role-admin',
         badgeText: '👑 VAI TRÒ: QUẢN TRỊ VIÊN HỆ THỐNG (ADMIN)',
         description: '<strong>Phạm vi quản trị:</strong> Toàn quyền quản trị hệ thống: Duyệt các đề xuất & kiến nghị của cư dân các phòng, Phân quyền cán bộ (UC11), Sao lưu & Phục hồi CSDL (UC12), Quản lý Căn hộ, Nhân khẩu, Phương tiện, Lập đợt thu và Báo cáo tài chính. <em>(Lưu ý: Nghiệp vụ đăng ký biến động tạm trú / tạm vắng do Ban Quản Trị trực tiếp phụ trách theo quy định).</em>',
-        allowedTabs: ['tab-dashboard', 'tab-apartments', 'tab-residents', 'tab-temporary', 'tab-vehicles', 'tab-fees', 'tab-periods', 'tab-utilities', 'tab-collection', 'tab-reports', 'tab-proposals', 'tab-users', 'tab-system', 'tab-resident-portal'],
+        allowedTabs: ['tab-dashboard', 'tab-apartments', 'tab-residents', 'tab-temporary', 'tab-vehicles', 'tab-fees', 'tab-proposals', 'tab-reports', 'tab-users', 'tab-resident-portal'],
         defaultTab: 'tab-dashboard'
     },
     BAN_QUAN_TRI: {
@@ -87,8 +87,8 @@ const ROLE_PERMISSIONS = {
 
 const TEST_ACCOUNTS = {
     'ADMIN': { username: 'admin', pass: 'admin123' },
-    'BAN_QUAN_TRI': { username: 'bqt_truongban', pass: 'bqt123' },
-    'KE_TOAN': { username: 'ketoan_minh', pass: 'ketoan123' },
+    'BAN_QUAN_TRI': { username: 'bqt', pass: 'bqt123' },
+    'KE_TOAN': { username: 'ketoan', pass: 'ketoan123' },
     'cudan_a1205': { username: 'cudan_a1205', pass: '123456' },
     'cudan_b1104': { username: 'cudan_b1104', pass: '123456' },
     'cudan_b0402': { username: 'cudan_b0402', pass: '123456' },
@@ -508,16 +508,14 @@ async function handleRegisterSubmit() {
     const phone = document.getElementById('reg-phone')?.value.trim();
     const cccd = document.getElementById('reg-cccd')?.value.trim();
 
-    if (!username || !fullname || !password || !soCanHo || !phone) {
-        showToast('Vui lòng điền đầy đủ các thông tin bắt buộc (*)!', 'error');
+    if (!username || !fullname || !password || !soCanHo || !phone || !cccd) {
+        showToast('Vui lòng điền đầy đủ tất cả thông tin Chủ hộ (*)!', 'error');
         return;
     }
-
     if (password.length < 6) {
         showToast('Mật khẩu bảo mật phải có ít nhất 6 ký tự!', 'error');
         return;
     }
-
     if (password !== confirmPassword) {
         showToast('Mật khẩu nhập lại không trùng khớp!', 'error');
         return;
@@ -530,16 +528,15 @@ async function handleRegisterSubmit() {
             fullname,
             phone,
             so_can_ho: soCanHo,
-            so_cccd: cccd,
-            role: 'CU_DAN'
+            so_cccd: cccd
         });
 
         if (res.success) {
-            state.currentUser = syncUserProperties(res.user);
-            localStorage.setItem('bmfm_user', JSON.stringify(res.user));
-            closeModal('modal-auth');
-            applyRolePermissions('CU_DAN');
-            showToast(`Đăng ký thành công! Chào mừng Cư dân ${fullname} (Căn ${soCanHo})`, 'success');
+            document.getElementById('form-register')?.reset();
+            switchAuthTab('login');
+            const uInput = document.getElementById('login-username');
+            if (uInput) uInput.value = username;
+            showToast(res.message || 'Đăng ký thành công! Vui lòng chờ Ban Quản Trị / Admin phê duyệt.', 'success');
         } else {
             showToast(res.message || 'Đăng ký không thành công!', 'error');
         }
@@ -551,8 +548,8 @@ async function handleRegisterSubmit() {
 /**
  * Đăng xuất tài khoản
  */
-function handleLogout() {
-    localStorage.removeItem('bmfm_user');
+async function handleLogout() {
+    await API.auth.logout();
     showToast('Đã đăng xuất khỏi hệ thống.', 'info');
     openAuthModal('login');
 }
@@ -1216,11 +1213,30 @@ async function loadUsers() {
         const res = await API.users.getAll();
         const tbody = document.getElementById('users-tbody');
         tbody.innerHTML = '';
+        const isAdmin = state.currentUser.role === 'ADMIN';
 
         res.data.forEach(u => {
             const tr = document.createElement('tr');
+            const isPending = u.trang_thai === 'CHO_DUYET';
             const isLocked = u.trang_thai === 'KHOA';
-            const roleBadge = u.vai_tro === 'ADMIN' ? 'badge-danger' : (u.vai_tro === 'BAN_QUAN_TRI' ? 'badge-primary' : 'badge-warning');
+            const roleBadge = u.vai_tro === 'ADMIN' ? 'badge-danger'
+                : (u.vai_tro === 'BAN_QUAN_TRI' ? 'badge-primary'
+                : (u.vai_tro === 'CU_DAN' ? 'badge-success' : 'badge-warning'));
+
+            const statusBadge = isPending
+                ? '<span class="badge badge-warning">⏳ Chờ phê duyệt</span>'
+                : (isLocked ? '<span class="badge badge-danger">🔒 Bị khóa</span>' : '<span class="badge badge-success">Hoạt động</span>');
+
+            let actionHtml = '';
+            if (isPending) {
+                actionHtml = `<button class="btn btn-sm btn-success" onclick="approveUser(${u.ma_tk})">✅ Phê duyệt</button>`;
+            } else if (isAdmin && u.ten_dang_nhap !== 'admin') {
+                actionHtml = `<button class="btn btn-sm ${isLocked ? 'btn-success' : 'btn-danger'}" onclick="toggleUser(${u.ma_tk})">
+                    ${isLocked ? 'Mở khóa' : 'Khóa tài khoản'}
+                </button>`;
+            } else {
+                actionHtml = `<span style="color:var(--text-muted); font-size:12px;">---</span>`;
+            }
 
             tr.innerHTML = `
                 <td><code>TK-${u.ma_tk}</code></td>
@@ -1228,12 +1244,8 @@ async function loadUsers() {
                 <td>${u.ho_ten}</td>
                 <td><span class="badge ${roleBadge}">${u.vai_tro}</span></td>
                 <td>${u.so_dien_thoai || '---'}</td>
-                <td><span class="badge ${isLocked ? 'badge-danger' : 'badge-success'}">${isLocked ? 'Bị khóa' : 'Hoạt động'}</span></td>
-                <td>
-                    <button class="btn btn-sm ${isLocked ? 'btn-success' : 'btn-danger'}" onclick="toggleUser(${u.ma_tk})">
-                        ${isLocked ? 'Mở khóa' : 'Khóa tài khoản'}
-                    </button>
-                </td>
+                <td>${statusBadge}</td>
+                <td>${actionHtml}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -1242,15 +1254,26 @@ async function loadUsers() {
     }
 }
 
-async function toggleUser(id) {
+async function approveUser(id) {
     try {
-        await API.users.toggleStatus(id);
-        showToast('Đã cập nhật trạng thái tài khoản', 'success');
+        const res = await API.users.approve(id);
+        showToast(res.message || 'Đã phê duyệt kích hoạt tài khoản Chủ hộ!', 'success');
         loadUsers();
     } catch (e) {
-        showToast(`Lỗi: ${e.message}`, 'error');
+        showToast(`Lỗi phê duyệt: ${e.message}`, 'error');
     }
 }
+
+async function toggleUser(id) {
+    try {
+        const res = await API.users.toggle(id);
+        showToast(res.message || 'Đã cập nhật trạng thái tài khoản!', 'success');
+        loadUsers();
+    } catch (e) {
+        showToast(`Lỗi cập nhật trạng thái: ${e.message}`, 'error');
+    }
+}
+
 
 // ====================================================================
 // 12. SAO LƯU & PHỤC HỒI CSDL (UC12)
@@ -2108,15 +2131,40 @@ function initFormListeners() {
 // ====================================================================
 // ĐIỂM KHỞI ĐỘNG ỨNG DỤNG (INITIALIZATION)
 // ====================================================================
-document.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('bmfm:unauthorized', (e) => {
+    showToast(e.detail || 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!', 'error');
+    openAuthModal('login');
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
     console.log(">>> Khởi tạo ứng dụng Web Quản lý thu phí chung cư Blue Moon...");
     initNavigation();
     initFormListeners();
 
-    // 1. Đồng bộ và áp dụng ma trận phân quyền RBAC
+    // Nếu chưa có token, tự động đăng nhập mặc định tài khoản Kế toán để demo hoặc mở modal đăng nhập
+    if (!API.getToken()) {
+        try {
+            const res = await API.auth.login('ketoan', 'ketoan123');
+            if (res.success) {
+                state.currentUser = syncUserProperties(res.user);
+            }
+        } catch (e) {
+            openAuthModal('login');
+        }
+    } else {
+        try {
+            const me = await API.auth.me();
+            if (me.success && me.user) {
+                state.currentUser = syncUserProperties(me.user);
+                API.setSession(API.getToken(), me.user);
+            }
+        } catch (e) {
+            // Event bmfm:unauthorized sẽ tự mở modal đăng nhập
+        }
+    }
+
     applyRolePermissions(state.currentUser.role);
 
-    // 2. Tải dữ liệu ban đầu phù hợp với quyền hạn của vai trò
     if (state.currentUser.role === 'CU_DAN') {
         loadResidentPortal(state.currentUser.ma_ho || 6);
         loadFees();

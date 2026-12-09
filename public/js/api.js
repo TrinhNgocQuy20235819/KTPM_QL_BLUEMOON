@@ -1,9 +1,10 @@
 /**
  * ====================================================================
  * DỰ ÁN QUẢN LÝ THU PHÍ CHUNG CƯ BLUE MOON (BMFM)
- * File: api.js
+ * File: public/js/api.js
+ * Phụ trách: Vũ Quang Nhật
  * Mô tả: Lớp trừu tượng giao tiếp với REST API Backend (server.py)
- *        Sử dụng Fetch API chuẩn với cú pháp Async/Await hiện đại
+ * Tích hợp xác thực Bearer Token & kiểm soát phiên RBAC
  * ====================================================================
  */
 
@@ -11,27 +12,55 @@ const API_BASE_URL = window.location.origin;
 
 const API = {
     /**
-     * Hàm gọi HTTP chung có xử lý lỗi tự động
+     * Lưu thông tin phiên đăng nhập (Bearer Token + User Info)
+     */
+    setSession(token, user) {
+        if (token) localStorage.setItem('bmfm_token', token);
+        if (user) localStorage.setItem('bmfm_user', JSON.stringify(user));
+    },
+
+    /**
+     * Xóa thông tin phiên đăng nhập khi đăng xuất hoặc hết hạn token
+     */
+    clearSession() {
+        localStorage.removeItem('bmfm_token');
+        localStorage.removeItem('bmfm_user');
+    },
+
+    /**
+     * Lấy token hiện tại từ localStorage
+     */
+    getToken() {
+        return localStorage.getItem('bmfm_token') || '';
+    },
+
+    /**
+     * Hàm gọi HTTP chung có đính kèm Authorization Bearer Token & xử lý lỗi tự động
      */
     async request(endpoint, options = {}) {
         const url = `${API_BASE_URL}${endpoint}`;
-        let userRole = '';
-        try {
-            const u = JSON.parse(localStorage.getItem('bmfm_user') || '{}');
-            userRole = u.vai_tro || u.role || '';
-        } catch(e) {}
+        const token = this.getToken();
 
         const headers = {
             'Content-Type': 'application/json',
-            ...(userRole ? { 'X-User-Role': userRole } : {}),
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
             ...(options.headers || {})
         };
 
         try {
             const response = await fetch(url, { ...options, headers });
             const data = await response.json();
+
             if (!response.ok) {
-                throw new Error(data.message || `Lỗi máy chủ (${response.status})`);
+                // Nếu phiên hết hạn hoặc tài khoản bị khóa giữa chừng (trừ lúc đang đăng nhập sai)
+                if (response.status === 401 && !endpoint.startsWith('/api/auth/login')) {
+                    this.clearSession();
+                    window.dispatchEvent(new CustomEvent('bmfm:unauthorized', { detail: data.message }));
+                }
+                const err = new Error(data.message || `Lỗi máy chủ (${response.status})`);
+                err.status = response.status;
+                err.errorCode = data.error_code || '';
+                throw err;
             }
             return data;
         } catch (error) {
@@ -41,19 +70,34 @@ const API = {
     },
 
     // ----------------------------------------------------------------
-    // 1. XÁC THỰC & ĐĂNG NHẬP (UC01)
+    // 1. XÁC THỰC, ĐĂNG KÝ CHỦ HỘ & QUẢN LÝ PHIÊN (UC01)
     // ----------------------------------------------------------------
     auth: {
-        login: (username, password) => 
-            API.request('/api/auth/login', {
+        login: async (username, password) => {
+            const res = await API.request('/api/auth/login', {
                 method: 'POST',
                 body: JSON.stringify({ username, password })
-            }),
+            });
+            if (res.success && res.token && res.user) {
+                API.setSession(res.token, res.user);
+            }
+            return res;
+        },
         register: (data) =>
             API.request('/api/auth/register', {
                 method: 'POST',
                 body: JSON.stringify(data)
-            })
+            }),
+        me: () => API.request('/api/auth/me'),
+        logout: async () => {
+            try {
+                await API.request('/api/auth/logout', { method: 'POST' });
+            } catch (e) {
+                // Bỏ qua lỗi mạng khi đăng xuất, vẫn xóa phiên ở client
+            } finally {
+                API.clearSession();
+            }
+        }
     },
 
     // ----------------------------------------------------------------
@@ -181,6 +225,9 @@ const API = {
         create: (data) => API.request('/api/users', {
             method: 'POST',
             body: JSON.stringify(data)
+        }),
+        approve: (id) => API.request(`/api/users/${id}/approve`, {
+            method: 'PUT'
         }),
         toggleStatus: (id) => API.request(`/api/users/${id}/toggle`, {
             method: 'PUT'
