@@ -5,6 +5,21 @@ from pathlib import Path
 
 from .security import hash_password
 
+RECEIPT_SCHEMA = """
+    ma_phieu TEXT PRIMARY KEY,
+    ma_yeu_cau TEXT UNIQUE,
+    ma_giao_dich TEXT REFERENCES GIAO_DICH_THANH_TOAN(ma_giao_dich) ON DELETE RESTRICT,
+    ma_ct INTEGER NOT NULL REFERENCES CHI_TIET_THU(ma_ct) ON DELETE RESTRICT,
+    ma_tk_nop INTEGER NOT NULL REFERENCES NGUOI_DUNG(ma_tk) ON DELETE RESTRICT,
+    so_tien INTEGER NOT NULL CHECK (so_tien > 0),
+    ngay_nop TEXT NOT NULL,
+    nguoi_nop TEXT NOT NULL,
+    phuong_thuc TEXT NOT NULL CHECK (phuong_thuc IN ('TIEN_MAT', 'CHUYEN_KHOAN', 'MO_PHONG')),
+    ma_tk_thu INTEGER REFERENCES NGUOI_DUNG(ma_tk) ON DELETE RESTRICT,
+    ghi_chu TEXT,
+    CHECK (ma_giao_dich IS NOT NULL OR ma_yeu_cau IS NOT NULL)
+"""
+
 
 def connect(database_path):
     conn = sqlite3.connect(str(database_path), timeout=10)
@@ -50,6 +65,22 @@ def initialize(database_path, *, demo=False):
                     ngay_dang_ky TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_phuong_tien_ma_ho ON PHUONG_TIEN(ma_ho);
+                CREATE TABLE IF NOT EXISTS YEU_CAU_KIEN_NGHI (
+                    ma_yc INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ma_ho INTEGER NOT NULL REFERENCES HO_KHAU(ma_ho) ON DELETE CASCADE,
+                    tieu_de TEXT NOT NULL,
+                    loai_yeu_cau TEXT NOT NULL CHECK (loai_yeu_cau IN
+                        ('SUA_CHUA', 'AN_NINH', 'VE_SINH', 'THU_PHI', 'TIEN_ICH', 'KHAC')),
+                    noi_dung TEXT NOT NULL,
+                    ngay_gui TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    nguoi_gui TEXT,
+                    trang_thai TEXT NOT NULL DEFAULT 'CHO_DUYET' CHECK (trang_thai IN
+                        ('CHO_DUYET', 'DA_DUYET', 'DANG_XU_LY', 'DA_XU_LY', 'TU_CHOI')),
+                    phan_hoi TEXT,
+                    ngay_duyet TEXT,
+                    nguoi_duyet TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_yeu_cau_ma_ho ON YEU_CAU_KIEN_NGHI(ma_ho, ma_yc);
                 CREATE TABLE IF NOT EXISTS KHOAN_THU (
                     ma_kt INTEGER PRIMARY KEY,
                     ten_khoan_thu TEXT NOT NULL,
@@ -106,6 +137,7 @@ def initialize(database_path, *, demo=False):
                 CREATE INDEX IF NOT EXISTS idx_login_ip_time
                     ON LAN_DANG_NHAP_SAI(dia_chi_ip, thoi_diem);
             """)
+            initialize_payments(conn)
             # Chỉ seed khi được yêu cầu và CSDL chưa có tài khoản, không ghi đè dữ liệu.
             if demo and conn.execute("SELECT COUNT(*) FROM NGUOI_DUNG").fetchone()[0] == 0:
                 conn.executemany("""
@@ -139,6 +171,37 @@ def initialize(database_path, *, demo=False):
                 seed_billing_demo(conn)
     finally:
         conn.close()
+
+
+def initialize_payments(conn):
+    """Nâng schema thanh toán nguyên tử, giữ nguyên nội dung phiếu thu cũ."""
+    conn.execute("BEGIN IMMEDIATE")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS GIAO_DICH_THANH_TOAN (
+            ma_giao_dich TEXT PRIMARY KEY,
+            ma_ho INTEGER NOT NULL REFERENCES HO_KHAU(ma_ho) ON DELETE RESTRICT,
+            ma_tk_nop INTEGER NOT NULL REFERENCES NGUOI_DUNG(ma_tk) ON DELETE RESTRICT,
+            phan_bo TEXT NOT NULL,
+            ngay_tao TEXT NOT NULL
+        )
+    """)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(PHIEU_THU)")}
+    if not columns:
+        conn.execute(f"CREATE TABLE PHIEU_THU ({RECEIPT_SCHEMA})")
+    elif "ma_giao_dich" not in columns:
+        conn.execute(f"CREATE TABLE PHIEU_THU_MIGRATION ({RECEIPT_SCHEMA})")
+        conn.execute("""
+            INSERT INTO PHIEU_THU_MIGRATION
+                (ma_phieu, ma_yeu_cau, ma_ct, ma_tk_nop, so_tien, ngay_nop, nguoi_nop, phuong_thuc)
+            SELECT ma_phieu, ma_yeu_cau, ma_ct, ma_tk_nop, so_tien, ngay_nop, nguoi_nop, phuong_thuc
+            FROM PHIEU_THU
+        """)
+        conn.execute("DROP TABLE PHIEU_THU")
+        conn.execute("ALTER TABLE PHIEU_THU_MIGRATION RENAME TO PHIEU_THU")
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_phieu_thu_giao_dich_ct
+        ON PHIEU_THU(ma_giao_dich, ma_ct)
+    """)
 
 
 def seed_billing_demo(conn):

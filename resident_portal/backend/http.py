@@ -11,10 +11,20 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .auth import APIError, AuthService, SESSION_SECONDS
-from .resident import add_member, add_vehicle, list_bills, list_members, list_vehicles, update_contact
+from .payments import confirm_payment, payment_preview
+from .proposals import create_proposal, list_proposals
+from .receipts import get_receipt, list_receipts
+from .resident import list_bills, list_members, list_vehicles, update_contact
 
 COOKIE_NAME = "bmfm_resident_session"
 MAX_BODY_BYTES = 16_384
+READ_SERVICES = {
+    "/api/resident/members": list_members,
+    "/api/resident/vehicles": list_vehicles,
+    "/api/resident/bills": list_bills,
+    "/api/resident/receipts": list_receipts,
+    "/api/proposals": list_proposals,
+}
 
 
 class ResidentServer(ThreadingHTTPServer):
@@ -34,7 +44,7 @@ class ResidentHandler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "same-origin")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://img.vietqr.io; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
         super().end_headers()
 
     def cookie_token(self):
@@ -113,11 +123,12 @@ class ResidentHandler(BaseHTTPRequestHandler):
             else:
                 raise APIError(404, "Không tìm thấy chức năng này.", "NOT_FOUND")
         except APIError as error:
-            self.send_json({"success": False, "message": str(error), "code": error.code}, error.status,
+            self.send_json({"success": False, "message": str(error), "code": error.code, "error_code": error.code}, error.status,
                            self.session_cookie("", clear=True) if error.code in ("UNAUTHENTICATED", "SESSION_EXPIRED") else None)
         except Exception:
             logging.exception("Lỗi khi xử lý request cư dân")
-            self.send_json({"success": False, "message": "Không thể xử lý lúc này. Vui lòng thử lại.", "code": "SERVER_ERROR"}, 500)
+            self.send_json({"success": False, "message": "Không thể xử lý lúc này. Vui lòng thử lại.",
+                            "code": "SERVER_ERROR", "error_code": "SERVER_ERROR"}, 500)
 
     def api(self, method, path):
         token = self.cookie_token()
@@ -139,28 +150,32 @@ class ResidentHandler(BaseHTTPRequestHandler):
             session = self.mutation_session(token)
             apartment = update_contact(self.server.auth.database_path, session["user"]["ma_tk"], body)
             self.send_json({"success": True, "data": apartment})
-        elif method == "GET" and path == "/api/resident/members":
+        elif method == "GET" and path in READ_SERVICES:
             session = self.server.auth.current(token)
-            members = list_members(self.server.auth.database_path, session["user"]["ma_tk"])
-            self.send_json({"success": True, "data": members})
-        elif method == "POST" and path == "/api/resident/members":
+            data = READ_SERVICES[path](self.server.auth.database_path, session["user"]["ma_tk"])
+            self.send_json({"success": True, "data": data})
+        elif method == "POST" and path in ("/api/resident/members", "/api/resident/vehicles", "/api/proposals/review"):
+            self.mutation_session(token)
+            self.read_body()
+            raise APIError(403, "Cư dân chỉ được gửi yêu cầu qua /api/proposals. Việc duyệt và cập nhật dữ liệu thuộc BQT.", "FORBIDDEN")
+        elif method == "GET" and path.startswith("/api/resident/receipts/"):
+            session = self.server.auth.current(token)
+            data = get_receipt(self.server.auth.database_path, session["user"]["ma_tk"], unquote(path.removeprefix("/api/resident/receipts/")))
+            self.send_json({"success": True, "data": data})
+        elif method == "POST" and path == "/api/proposals":
+            session = self.mutation_session(token)
+            proposal = create_proposal(self.server.auth.database_path, session["user"]["ma_tk"], self.read_body())
+            self.send_json({"success": True, "data": proposal}, 201)
+        elif method == "POST" and path == "/api/resident/payment-preview":
             body = self.read_body()
             session = self.mutation_session(token)
-            member = add_member(self.server.auth.database_path, session["user"]["ma_tk"], body)
-            self.send_json({"success": True, "data": member}, 201)
-        elif method == "GET" and path == "/api/resident/vehicles":
-            session = self.server.auth.current(token)
-            vehicles = list_vehicles(self.server.auth.database_path, session["user"]["ma_tk"])
-            self.send_json({"success": True, "data": vehicles})
-        elif method == "GET" and path == "/api/resident/bills":
-            session = self.server.auth.current(token)
-            bills = list_bills(self.server.auth.database_path, session["user"]["ma_tk"])
-            self.send_json({"success": True, "data": bills})
-        elif method == "POST" and path == "/api/resident/vehicles":
+            preview = payment_preview(self.server.auth.database_path, session["user"]["ma_tk"], body)
+            self.send_json({"success": True, "data": preview})
+        elif method == "POST" and path == "/api/resident/pay-online":
             body = self.read_body()
             session = self.mutation_session(token)
-            vehicle = add_vehicle(self.server.auth.database_path, session["user"]["ma_tk"], body)
-            self.send_json({"success": True, "data": vehicle}, 201)
+            result = confirm_payment(self.server.auth.database_path, session["user"], body)
+            self.send_json({"success": True, "data": result}, 200 if result["already_processed"] else 201)
         else:
             raise APIError(404, "Không tìm thấy API này.", "NOT_FOUND")
 
