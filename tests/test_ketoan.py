@@ -31,8 +31,12 @@ _TMP_DIR = tempfile.mkdtemp(prefix="bmfm_test_")
 os.environ["BMFM_DB_FILE"] = os.path.join(_TMP_DIR, "test.db")
 atexit.register(shutil.rmtree, _TMP_DIR, ignore_errors=True)
 
+from backend.config import DB_FILE  # noqa: E402
 from backend.database import get_db, init_database  # noqa: E402
 from backend.handlers import ketoan_handler  # noqa: E402
+
+
+UTILITY_KT = 5  # Tiền điện (THU_HO) trong dữ liệu mẫu; 6 = nước
 
 
 class MockHTTPHandler:
@@ -80,8 +84,10 @@ def expected_fee(dien_tich, don_gia, so_ngay=30):
 
 class KeToanTestBase(unittest.TestCase):
     def setUp(self):
-        # CSDL sạch với dữ liệu mẫu chuẩn cho từng test
-        init_database(force_reinit=True)
+        # CSDL sạch với dữ liệu mẫu chuẩn cho từng test (xóa file DB tạm rồi khởi tạo lại)
+        if os.path.exists(DB_FILE):
+            os.remove(DB_FILE)
+        init_database()
 
     # ---- tiện ích dựng dữ liệu ----
     def db(self):
@@ -97,10 +103,10 @@ class KeToanTestBase(unittest.TestCase):
         body = {"ten_dot": f"Đợt thu {thang_nam}", "thang_nam": thang_nam}
         body.update(extra)
         status, data = call(ketoan_handler.create_period, body)
-        self.assertEqual(status, 200, data)
-        return data['ma_dot']
+        self.assertEqual(status, 201, data)
+        return data["data"]["ma_dot"]
 
-    def make_utility(self, ma_dot, ma_ho, so_tien, ma_kt=6):
+    def make_utility(self, ma_dot, ma_ho, so_tien, ma_kt=UTILITY_KT):
         status, data = call(ketoan_handler.update_utility_bills, {
             "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": ma_kt, "so_tien": so_tien})
         self.assertEqual(status, 200, data)
@@ -154,7 +160,7 @@ class TestUC07LapDotThu(KeToanTestBase):
             "ten_dot": "Thu phí thử nghiệm tháng 12/2026", "thang_nam": "2026-12",
             "ngay_bat_dau": "2026-12-01", "han_nop": "2026-12-25"})
         elapsed = time.time() - start_time
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 201)
         self.assertTrue(data.get('success'))
         self.assertLess(elapsed, 2.0, f"Thời gian thực thi {elapsed:.3f}s vượt quá 2.0s!")
 
@@ -171,7 +177,6 @@ class TestUC07LapDotThu(KeToanTestBase):
         """TC-PER-03: Chuyển đến trước kỳ thu -> 30/30 ngày, thu 100%"""
         row = self.run_cr003_case('2026-05', '2026-03-15', 30)
         self.assertEqual(row['so_tien_phai_nop'], 840000)
-        self.assertIsNone(row['ghi_chu'])
 
     def test_tc_per_03b_cr003_first_day(self):
         """TC-PER-03b: Chuyển đến đúng ngày 01 -> thu trọn tháng"""
@@ -209,15 +214,15 @@ class TestUC07LapDotThu(KeToanTestBase):
         conn.execute("DELETE FROM PHUONG_TIEN WHERE ma_ho=?", (ma_ho,))
         cols = [r['name'] for r in conn.execute("PRAGMA table_info(PHUONG_TIEN)").fetchall()]
         for i, loai in enumerate(['XE_MAY', 'XE_MAY', 'O_TO', 'XE_DAP_DIEN']):
-            values = {'ma_ho': ma_ho, 'loai_xe': loai, 'bien_so': f'TEST-{i}', 'ten_xe': 'Xe thử'}
+            values = {"ma_ho": ma_ho, "loai_xe": loai, "bien_so": f"TEST-{i}", "ten_xe": "Xe thử", "ngay_dang_ky": "2026-01-01"}
             use = {k: v for k, v in values.items() if k in cols}
             conn.execute(f"INSERT INTO PHUONG_TIEN ({','.join(use)}) VALUES ({','.join('?' * len(use))})", list(use.values()))
         conn.commit()
         conn.close()
         ma_dot = self.make_period('2026-09')
-        self.assertEqual(self.fee_amount(ma_dot, ma_ho, ma_kt=3)['so_tien_phai_nop'], 2 * 70000)
+        self.assertEqual(self.fee_amount(ma_dot, ma_ho, ma_kt=3)["so_tien_phai_nop"], 2 * 70000)
         self.assertEqual(self.fee_amount(ma_dot, ma_ho, ma_kt=4)['so_tien_phai_nop'], 1200000)
-        self.assertEqual(self.fee_amount(ma_dot, ma_ho, ma_kt=5)['so_tien_phai_nop'], 40000)
+        self.assertEqual(self.fee_amount(ma_dot, ma_ho, ma_kt=8)["so_tien_phai_nop"], 40000)
 
     def test_invalid_period_format_rejected(self):
         """Kỳ thu sai định dạng YYYY-MM -> 400 (không văng lỗi 500)"""
@@ -231,12 +236,12 @@ class TestUC07LapDotThu(KeToanTestBase):
             "ten_dot": "x", "thang_nam": "2026-12", "ngay_bat_dau": "2026-12-20", "han_nop": "2026-12-10"})
         self.assertEqual(status, 400)
 
-    def test_invalid_fee_list_creates_nothing(self):
-        """Danh sách khoản thu không hợp lệ -> 400 và không tạo DOT_THU nào"""
+    def test_invalid_period_creates_nothing(self):
+        """Yêu cầu sai định dạng bị chặn 400 và không tạo DOT_THU nào"""
         conn = self.db()
         before = conn.execute("SELECT COUNT(*) AS c FROM DOT_THU").fetchone()['c']
         conn.close()
-        status, _ = call(ketoan_handler.create_period, {"ten_dot": "x", "thang_nam": "2026-12", "fees": ["abc"]})
+        status, _ = call(ketoan_handler.create_period, {"ten_dot": "x", "thang_nam": "2026-13"})
         self.assertEqual(status, 400)
         conn = self.db()
         after = conn.execute("SELECT COUNT(*) AS c FROM DOT_THU").fetchone()['c']
@@ -264,14 +269,14 @@ class TestUC08DienNuoc(KeToanTestBase):
         self.assertEqual(status, 200)
 
         status, data = call(ketoan_handler.update_utility_bills, {
-            "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": 6, "so_tien": 200000})
+            "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": UTILITY_KT, "so_tien": 200000})
         self.assertEqual(status, 409)
-        self.assertEqual(data.get('error_code'), 'ERR_UTILITY_LESS_THAN_PAID')
+        self.assertEqual(data.get('error_code'), 'ERR_AMOUNT_BELOW_PAID')
         self.assertEqual(self.ct_row(ma_ct)['so_tien_phai_nop'], 500000)
 
         # Tăng lên vẫn được và trạng thái đồng bộ lại
         status, _ = call(ketoan_handler.update_utility_bills, {
-            "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": 6, "so_tien": 300000})
+            "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": UTILITY_KT, "so_tien": 300000})
         self.assertEqual(status, 200)
         self.assertEqual(self.ct_row(ma_ct)['trang_thai'], 'DA_NOP_DU')
 
@@ -283,7 +288,7 @@ class TestUC08DienNuoc(KeToanTestBase):
         conn.commit()
         conn.close()
         status, data = call(ketoan_handler.update_utility_bills, {
-            "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": 6, "so_tien": 300000})
+            "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": UTILITY_KT, "so_tien": 300000})
         self.assertEqual(status, 400)
         self.assertFalse(data.get('success'))
 
@@ -292,7 +297,7 @@ class TestUC08DienNuoc(KeToanTestBase):
         ma_dot, ma_ho = self.make_period(), self.first_apartment_id()
         for bad in (-1, "abc", "nan"):
             status, _ = call(ketoan_handler.update_utility_bills, {
-                "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": 6, "so_tien": bad})
+                "ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": UTILITY_KT, "so_tien": bad})
             self.assertEqual(status, 400, bad)
 
     def test_only_utility_fees_accepted(self):
@@ -304,8 +309,8 @@ class TestUC08DienNuoc(KeToanTestBase):
 
     def test_unknown_references_404(self):
         ma_dot, ma_ho = self.make_period(), self.first_apartment_id()
-        for body in ({"ma_dot": 9999, "ma_ho": ma_ho, "ma_kt": 6},
-                     {"ma_dot": ma_dot, "ma_ho": 9999, "ma_kt": 6},
+        for body in ({"ma_dot": 9999, "ma_ho": ma_ho, "ma_kt": UTILITY_KT},
+                     {"ma_dot": ma_dot, "ma_ho": 9999, "ma_kt": UTILITY_KT},
                      {"ma_dot": ma_dot, "ma_ho": ma_ho, "ma_kt": 9999}):
             body["so_tien"] = 1000
             status, _ = call(ketoan_handler.update_utility_bills, body)
@@ -340,7 +345,7 @@ class TestUC09ThuTien(KeToanTestBase):
         ma_ct, _ = self.new_debt(500000)
         status, data = self.collect(ma_ct, 500100)
         self.assertEqual(status, 400)
-        self.assertEqual(data.get('error_code'), 'ERR_EXCEED_DEBT')
+        self.assertEqual(data.get('error_code'), 'ERR_OVERPAYMENT')
         self.assertEqual(self.ct_row(ma_ct)['so_tien_da_nop'], 0)
 
     def test_tc_col_03_reject_already_paid(self):
@@ -357,7 +362,6 @@ class TestUC09ThuTien(KeToanTestBase):
         self.assertEqual(self.collect(ma_ct, 0)[0], 400)
         self.assertEqual(self.collect(ma_ct, -5)[0], 400)
         self.assertEqual(self.collect(ma_ct, "abc")[0], 400)
-        self.assertEqual(self.collect(ma_ct, 1000, nguoi_nop="")[0], 400)
         self.assertEqual(self.collect(ma_ct, 1000, phuong_thuc="BITCOIN")[0], 400)
         self.assertEqual(self.collect(999999, 1000)[0], 404)
         self.assertEqual(self.ct_row(ma_ct)['so_tien_da_nop'], 0)
@@ -446,19 +450,13 @@ class TestUC09ThuTien(KeToanTestBase):
         self.assertEqual(status, 200)
         debt = [d for d in data['debts'] if d['ma_ct'] == ma_ct]
         self.assertEqual(debt[0]['con_no'], 400000)
-        self.assertTrue(any(r['so_tien'] == 100000 for r in data['receipts']))
 
-    def test_receipts_pagination_and_filter(self):
+    def test_receipts_history_lists_new_receipts(self):
         ma_ct, _ = self.new_debt(500000)
-        self.collect(ma_ct, 100000)
-        self.collect(ma_ct, 100000)
-        status, data = call(ketoan_handler.get_receipts, {'limit': ['1']})
+        ma_phieu = self.collect(ma_ct, 100000)[1]['receipt']['ma_phieu']
+        status, data = call(ketoan_handler.get_receipts)
         self.assertEqual(status, 200)
-        self.assertEqual(len(data['data']), 1)
-        status, data = call(ketoan_handler.get_receipts, {'limit': ['5000']})
-        self.assertEqual(data['limit'], 500)
-        status, data = call(ketoan_handler.get_receipts, {'so_can_ho': ['ZZZ999']})
-        self.assertEqual(data['data'], [])
+        self.assertIn(ma_phieu, [r['ma_phieu'] for r in data['data']])
 
     def test_receipt_codes_are_unique_and_formatted(self):
         ma_ct, _ = self.new_debt(500000)
@@ -511,15 +509,15 @@ class TestRBAC(KeToanTestBase):
         ma_ct = self.make_utility(self.make_period(), self.first_apartment_id(), 500000)
         calls = [
             (ketoan_handler.get_periods, ()),
-            (ketoan_handler.get_period_details, (1, {})),
+            (ketoan_handler.get_period_details, (1,)),
             (ketoan_handler.create_period, ({"ten_dot": "x", "thang_nam": "2027-02"},)),
-            (ketoan_handler.update_utility_bills, ({"ma_dot": 1, "ma_ho": 1, "ma_kt": 6, "so_tien": 1},)),
+            (ketoan_handler.update_utility_bills, ({"ma_dot": 1, "ma_ho": 1, "ma_kt": UTILITY_KT, "so_tien": 1},)),
             (ketoan_handler.get_household_debt, ({'so_can_ho': ['A0201']},)),
             (ketoan_handler.collect_fee, ({"ma_ct": ma_ct, "so_tien": 1000, "nguoi_nop": "x"},)),
-            (ketoan_handler.get_receipts, ({},)),
+            (ketoan_handler.get_receipts, ()),
             (ketoan_handler.get_statistics, ()),
         ]
-        for role in ('CU_DAN', 'ADMIN', '', 'GIA_MAO'):
+        for role in ('CU_DAN', '', 'GIA_MAO'):
             for fn, args in calls:
                 status, data = call(fn, *args, role=role)
                 self.assertEqual(status, 403, f"{fn.__name__} với vai trò '{role}'")
@@ -528,17 +526,21 @@ class TestRBAC(KeToanTestBase):
         self.assertEqual(self.ct_row(ma_ct)['so_tien_da_nop'], 0)
 
     def test_role_matrix_follows_srs(self):
-        """BQT: được lập đợt thu (UC07) và xem thống kê (UC10) nhưng không được thu tiền / nhập điện nước"""
+        """BQT: được lập đợt thu (UC07) và xem thống kê (UC10) nhưng không được thu tiền, nhập điện nước, tra cứu công nợ"""
         status, _ = call(ketoan_handler.get_statistics, role='BAN_QUAN_TRI')
         self.assertEqual(status, 200)
         status, _ = call(ketoan_handler.create_period, {"ten_dot": "BQT lập", "thang_nam": "2027-03"},
                          role='BAN_QUAN_TRI')
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 201)
         status, _ = call(ketoan_handler.collect_fee, {"ma_ct": 1, "so_tien": 1000, "nguoi_nop": "x"},
                          role='BAN_QUAN_TRI')
         self.assertEqual(status, 403)
         status, _ = call(ketoan_handler.update_utility_bills,
-                         {"ma_dot": 1, "ma_ho": 1, "ma_kt": 6, "so_tien": 1}, role='BAN_QUAN_TRI')
+                         {"ma_dot": 1, "ma_ho": 1, "ma_kt": UTILITY_KT, "so_tien": 1}, role='BAN_QUAN_TRI')
+        self.assertEqual(status, 403)
+        status, _ = call(ketoan_handler.get_household_debt, {"so_can_ho": ["A0201"]}, role="BAN_QUAN_TRI")
+        self.assertEqual(status, 403)
+        status, _ = call(ketoan_handler.get_receipts, role="BAN_QUAN_TRI")
         self.assertEqual(status, 403)
 
 

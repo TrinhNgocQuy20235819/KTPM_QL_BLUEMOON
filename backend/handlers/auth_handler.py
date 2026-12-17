@@ -1,106 +1,210 @@
 # -*- coding: utf-8 -*-
 """
-Handler: Xác thực & Đăng nhập / Đăng ký (UC01)
-Dành cho tất cả vai trò: ADMIN, BAN_QUAN_TRI, KE_TOAN, CU_DAN
+====================================================================
+FILE: auth_handler.py
+MÔ TẢ: Xử lý nghiệp vụ Xác thực người dùng (UC01 - BR-01, BR-02, BR-16):
+       - Đăng nhập đa vai trò với kiểm tra mật khẩu băm có muối
+       - Chặn đăng nhập đối với tài khoản CHO_DUYET hoặc KHOA (HTTP 403)
+       - Cấp phát Server Session Token (Bearer Token)
+       - Đăng ký tài khoản Chủ hộ mới: Kiểm tra căn hộ tồn tại, đối chiếu
+         hồ sơ Chủ hộ (CCCD/SĐT), tạo tài khoản ở trạng thái CHO_DUYET.
+====================================================================
 """
-from backend.database import get_db
-from backend.helpers import send_json
+
+from backend.database import get_db, hash_password, verify_password
+from backend.helpers import dict_from_row, send_json, create_session_token
+
 
 def handle_login(handler, body):
-    """Xử lý đăng nhập hệ thống (POST /api/auth/login)"""
-    username = body.get('username', '').strip()
-    password = body.get('password', '').strip()
+    """
+    POST /api/auth/login
+    Xác thực tài khoản người dùng, kiểm tra trạng thái HOAT_DONG và cấp Bearer Token.
+    """
+    if not isinstance(body, dict):
+        return send_json(handler, {"success": False, "message": "Dữ liệu yêu cầu không hợp lệ!"}, 400)
+
+    username = str(body.get("username") or body.get("ten_dang_nhap") or "").strip()
+    password = str(body.get("password") or body.get("mat_khau") or "").strip()
+
+    if not username or not password:
+        return send_json(handler, {"success": False, "message": "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!"}, 400)
 
     conn = get_db()
-    cursor = conn.cursor()
-    user = cursor.execute("""
-    SELECT ma_tk, ten_dang_nhap, ho_ten, vai_tro, ma_ho, trang_thai 
-    FROM NGUOI_DUNG 
-    WHERE ten_dang_nhap = ? AND mat_khau = ?
-    """, (username, password)).fetchone()
+    user_row = conn.execute("""
+        SELECT nd.ma_tk, nd.ten_dang_nhap, nd.mat_khau, nd.ho_ten, nd.vai_tro, nd.ma_ho,
+               nd.so_dien_thoai, nd.trang_thai,
+               hk.so_can_ho, hk.dien_tich, hk.so_tang
+        FROM NGUOI_DUNG nd
+        LEFT JOIN HO_KHAU hk ON nd.ma_ho = hk.ma_ho
+        WHERE nd.ten_dang_nhap = ?
+    """, (username,)).fetchone()
     conn.close()
 
-    if user:
-        if user['trang_thai'] == 'KHOA':
-            send_json(handler, {"success": False, "message": "Tài khoản của bạn đã bị khóa bởi Quản trị viên!"}, 403)
-        else:
-            send_json(handler, {
-                "success": True,
-                "message": "Đăng nhập thành công!",
-                "user": dict(user)
-            })
-    else:
-        send_json(handler, {"success": False, "message": "Tên đăng nhập hoặc mật khẩu không chính xác!"}, 401)
+    if not user_row or not verify_password(password, user_row["mat_khau"]):
+        return send_json(handler, {"success": False, "message": "Tên đăng nhập hoặc mật khẩu không chính xác!"}, 401)
+
+    if user_row["trang_thai"] == "CHO_DUYET":
+        return send_json(handler, {
+            "success": False,
+            "message": "Tài khoản của bạn đang ở trạng thái CHỜ DUYỆT (CHO_DUYET). Vui lòng chờ Ban Quản Trị hoặc Quản trị viên phê duyệt!"
+        }, 403)
+
+    if user_row["trang_thai"] == "KHOA":
+        return send_json(handler, {
+            "success": False,
+            "message": "Tài khoản này đã bị Quản trị viên khóa quyền truy cập!"
+        }, 403)
+
+    user_dict = dict_from_row(user_row)
+    user_dict.pop("mat_khau", None)
+    user_dict["role"] = user_dict["vai_tro"]
+    user_dict["username"] = user_dict["ten_dang_nhap"]
+    user_dict["fullname"] = user_dict["ho_ten"]
+
+    token = create_session_token(user_dict)
+
+    send_json(handler, {
+        "success": True,
+        "message": "Đăng nhập thành công!",
+        "token": token,
+        "user": user_dict
+    })
+
 
 def handle_register(handler, body):
-    """Xử lý đăng ký tài khoản mới (POST /api/auth/register)"""
-    username = body.get('username', '').strip()
-    password = body.get('password', '').strip()
-    fullname = body.get('fullname', '').strip()
-    phone = body.get('phone', '').strip()
-    so_can_ho = body.get('so_can_ho', '').strip().upper()
-    role = body.get('role', 'CU_DAN')
-    so_cccd = body.get('so_cccd', '').strip() or None
+    """
+    POST /api/auth/register
+    Đăng ký tài khoản dành cho Chủ hộ (UC01 - BR-16):
+    1. Cư dân không được tự tạo mới căn hộ (so_can_ho phải tồn tại sẵn trong HO_KHAU).
+    2. Chỉ Chủ hộ đại diện (HO_KHAU.ma_chu_ho -> NHAN_KHAU) có số CCCD khớp với hồ sơ BQT
+       mới được phép đăng ký tài khoản cho căn hộ (Mỗi căn hộ tối đa 01 tài khoản Chủ hộ).
+    3. Tài khoản mới được khởi tạo ở trạng thái 'CHO_DUYET' và mật khẩu được băm có muối.
+    """
+    if not isinstance(body, dict):
+        return send_json(handler, {"success": False, "message": "Dữ liệu đăng ký không hợp lệ!"}, 400)
 
-    if not username or not password or not fullname:
-        send_json(handler, {"success": False, "message": "Vui lòng nhập đầy đủ Tên đăng nhập, Mật khẩu và Họ tên!"}, 400)
-        return
+    username = str(body.get("username") or body.get("ten_dang_nhap") or "").strip()
+    password = str(body.get("password") or body.get("mat_khau") or "").strip()
+    fullname = str(body.get("fullname") or body.get("ho_ten") or "").strip()
+    phone = str(body.get("phone") or body.get("so_dien_thoai") or "").strip()
+    so_can_ho = str(body.get("so_can_ho") or "").strip().upper()
+    so_cccd = str(body.get("so_cccd") or "").strip()
+
+    if not username or not password or not fullname or not so_can_ho:
+        return send_json(handler, {
+            "success": False,
+            "message": "Vui lòng điền đầy đủ Tên đăng nhập, Mật khẩu, Họ tên và Số căn hộ!"
+        }, 400)
 
     if len(password) < 6:
-        send_json(handler, {"success": False, "message": "Mật khẩu bảo mật phải có ít nhất 6 ký tự!"}, 400)
-        return
+        return send_json(handler, {
+            "success": False,
+            "message": "Mật khẩu phải có độ dài tối thiểu 6 ký tự!"
+        }, 400)
 
     conn = get_db()
-    cursor = conn.cursor()
-
-    existing = cursor.execute("SELECT ma_tk FROM NGUOI_DUNG WHERE ten_dang_nhap = ?", (username,)).fetchone()
-    if existing:
-        conn.close()
-        send_json(handler, {"success": False, "message": f"Tên đăng nhập '{username}' đã được đăng ký! Vui lòng chọn tên khác."}, 400)
-        return
-
-    ma_ho = None
-    if so_can_ho:
-        ho = cursor.execute("SELECT ma_ho FROM HO_KHAU WHERE so_can_ho = ?", (so_can_ho,)).fetchone()
-        if ho:
-            ma_ho = ho['ma_ho']
-        else:
-            cursor.execute("""
-            INSERT INTO HO_KHAU (so_can_ho, dien_tich, so_tang, trang_thai, ngay_chuyen_den)
-            VALUES (?, ?, ?, 'DANG_O', CURRENT_DATE)
-            """, (so_can_ho, 75.0, 1))
-            ma_ho = cursor.lastrowid
-
     try:
-        cursor.execute("""
-        INSERT INTO NGUOI_DUNG (ten_dang_nhap, mat_khau, ho_ten, vai_tro, ma_ho, so_dien_thoai, trang_thai)
-        VALUES (?, ?, ?, ?, ?, ?, 'HOAT_DONG')
-        """, (username, password, fullname, role, ma_ho, phone))
-        new_user_id = cursor.lastrowid
+        # 1. Kiểm tra trùng tên đăng nhập
+        existing_user = conn.execute(
+            "SELECT ma_tk FROM NGUOI_DUNG WHERE ten_dang_nhap = ?",
+            (username,)
+        ).fetchone()
+        if existing_user:
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "message": f"Tên đăng nhập '{username}' đã tồn tại! Vui lòng chọn tên khác."
+            }, 409)
 
-        # Tự động đồng bộ vào danh sách nhân khẩu nếu là cư dân
-        if role == 'CU_DAN' and ma_ho:
-            nk = cursor.execute("SELECT ma_nk FROM NHAN_KHAU WHERE ma_ho = ? AND ho_ten = ?", (ma_ho, fullname)).fetchone()
-            if not nk:
-                cursor.execute("""
-                INSERT INTO NHAN_KHAU (ma_ho, ho_ten, ngay_sinh, gioi_tinh, so_cccd, quan_he_chu_ho, so_dien_thoai)
-                VALUES (?, ?, '1990-01-01', 'NAM', ?, 'Chủ hộ', ?)
-                """, (ma_ho, fullname, so_cccd, phone))
-                new_nk_id = cursor.lastrowid
-                cursor.execute("UPDATE HO_KHAU SET ma_chu_ho = ? WHERE ma_ho = ? AND (ma_chu_ho IS NULL OR ma_chu_ho = '')", (new_nk_id, ma_ho))
+        # 2. Kiểm tra căn hộ phải tồn tại sẵn trong HO_KHAU (BR-16: Cư dân không được tự tạo căn hộ)
+        apt_row = conn.execute(
+            "SELECT ma_ho, so_can_ho, dien_tich, so_tang, ma_chu_ho, trang_thai FROM HO_KHAU WHERE UPPER(so_can_ho) = ?",
+            (so_can_ho,)
+        ).fetchone()
+        if not apt_row:
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "message": f"Căn hộ '{so_can_ho}' không tồn tại trên hệ thống! Cư dân không được tự khởi tạo căn hộ mới."
+            }, 400)
+
+        ma_ho = apt_row["ma_ho"]
+
+        # 3. Kiểm tra mỗi căn hộ chỉ được cấp tối đa 01 tài khoản Chủ hộ
+        existing_apt_account = conn.execute(
+            "SELECT ma_tk, ten_dang_nhap, trang_thai FROM NGUOI_DUNG WHERE ma_ho = ? AND vai_tro = 'CU_DAN'",
+            (ma_ho,)
+        ).fetchone()
+        if existing_apt_account:
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "message": f"Căn hộ {so_can_ho} đã có tài khoản Chủ hộ ('{existing_apt_account['ten_dang_nhap']}'). Mỗi căn hộ chỉ được cấp 01 tài khoản đại diện!"
+            }, 409)
+
+        # 4. Đối chiếu thông tin Chủ hộ (HO_KHAU.ma_chu_ho -> NHAN_KHAU) theo BR-16
+        owner_row = None
+        if apt_row["ma_chu_ho"]:
+            owner_row = conn.execute(
+                "SELECT ma_nk, ho_ten, so_cccd, so_dien_thoai FROM NHAN_KHAU WHERE ma_nk = ?",
+                (apt_row["ma_chu_ho"],)
+            ).fetchone()
+        if not owner_row:
+            owner_row = conn.execute(
+                "SELECT ma_nk, ho_ten, so_cccd, so_dien_thoai FROM NHAN_KHAU WHERE ma_ho = ? AND quan_he_chu_ho = 'Chủ hộ' LIMIT 1",
+                (ma_ho,)
+            ).fetchone()
+
+        if not owner_row:
+            conn.close()
+            return send_json(handler, {
+                "success": False,
+                "message": f"Căn hộ {so_can_ho} chưa được Ban Quản Trị khai báo hồ sơ Chủ hộ. Vui lòng liên hệ BQT trước khi đăng ký tài khoản!"
+            }, 403)
+
+        # Kiểm tra CCCD của Chủ hộ (bắt buộc khớp với CCCD trong hồ sơ BQT)
+        expected_cccd = (owner_row["so_cccd"] or "").strip()
+        if expected_cccd:
+            if not so_cccd or so_cccd != expected_cccd:
+                conn.close()
+                return send_json(handler, {
+                    "success": False,
+                    "message": "Số CCCD không trùng khớp với hồ sơ Chủ hộ đã đăng ký tại Ban Quản Trị (BR-16)! Chỉ Chủ hộ chính thức mới được đăng ký tài khoản."
+                }, 403)
+
+        # 5. Lưu tài khoản mới với mật khẩu băm có muối và trạng thái CHO_DUYET
+        hashed_pw = hash_password(password)
+        final_phone = phone or owner_row["so_dien_thoai"] or ""
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO NGUOI_DUNG (ten_dang_nhap, mat_khau, ho_ten, vai_tro, ma_ho, so_dien_thoai, trang_thai)
+            VALUES (?, ?, ?, 'CU_DAN', ?, ?, 'CHO_DUYET')
+        """, (username, hashed_pw, fullname, ma_ho, final_phone))
+        ma_tk = cur.lastrowid
 
         conn.commit()
-        created = cursor.execute("""
-        SELECT ma_tk, ten_dang_nhap, ho_ten, vai_tro, ma_ho, so_dien_thoai, trang_thai
-        FROM NGUOI_DUNG WHERE ma_tk = ?
-        """, (new_user_id,)).fetchone()
+
+        new_user = {
+            "ma_tk": ma_tk,
+            "ten_dang_nhap": username,
+            "username": username,
+            "ho_ten": fullname,
+            "fullname": fullname,
+            "vai_tro": "CU_DAN",
+            "role": "CU_DAN",
+            "ma_ho": ma_ho,
+            "so_can_ho": apt_row["so_can_ho"],
+            "so_dien_thoai": final_phone,
+            "trang_thai": "CHO_DUYET"
+        }
         conn.close()
 
         send_json(handler, {
             "success": True,
-            "message": f"Chúc mừng! Đăng ký tài khoản '{username}' thành công!",
-            "user": dict(created)
+            "message": f"Đăng ký thành công cho căn hộ {so_can_ho}! Tài khoản đang ở trạng thái CHỜ DUYỆT (CHO_DUYET). Vui lòng chờ Ban Quản Trị hoặc Admin phê duyệt để đăng nhập.",
+            "user": new_user
         }, 201)
+
     except Exception as e:
         conn.close()
-        send_json(handler, {"success": False, "message": f"Lỗi đăng ký tài khoản: {str(e)}"}, 500)
+        send_json(handler, {"success": False, "message": f"Lỗi khi đăng ký tài khoản: {str(e)}"}, 500)
