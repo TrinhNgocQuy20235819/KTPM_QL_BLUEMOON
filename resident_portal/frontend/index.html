@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blue Moon — Cổng thông tin cư dân</title>
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/print.css" media="print">
+    <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+    <div id="boot-view" class="loading-page" role="status">Đang tải thông tin cư dân…</div>
+
+    <main id="login-view" class="login-page" hidden>
+        <section class="auth-dialog" aria-labelledby="login-title">
+            <header class="auth-card-header">
+                <div class="auth-logo-icon" aria-hidden="true">🏢</div>
+                <div>
+                    <h1 class="auth-brand-title">BLUE MOON</h1>
+                    <p class="auth-brand-subtitle">Hệ Thống Quản Lý Thu Phí & Cư Dân (BMFM)</p>
+                </div>
+            </header>
+            <div class="auth-body">
+                <h2 id="login-title">Đăng nhập cư dân</h2>
+                <p class="text-secondary login-description">Sử dụng tài khoản được liên kết với căn hộ của bạn.</p>
+                <form id="login-form" novalidate>
+                    <div id="login-error" class="notice error" role="alert" hidden></div>
+                    <div class="form-group">
+                        <label class="form-label" for="username">Tên đăng nhập *</label>
+                        <input class="form-control" id="username" name="username" autocomplete="username" maxlength="50" placeholder="Ví dụ: cudan_a1205" required aria-describedby="username-error">
+                        <span id="username-error" class="field-error" hidden>Vui lòng nhập tên đăng nhập.</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="password">Mật khẩu *</label>
+                        <div class="input-with-icon">
+                            <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" placeholder="Nhập mật khẩu" required aria-describedby="password-error">
+                            <button id="toggle-password" class="btn-toggle-pwd" type="button" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+                        </div>
+                        <span id="password-error" class="field-error" hidden>Vui lòng nhập mật khẩu.</span>
+                    </div>
+                    <div class="form-meta">
+                        <span class="text-secondary">Phiên đăng nhập tối đa 8 giờ</span>
+                        <button id="help-button" class="text-button" type="button" aria-controls="login-help" aria-expanded="false">Cần hỗ trợ?</button>
+                    </div>
+                    <p id="login-help" class="notice" hidden>Vui lòng liên hệ Ban quản trị để được cấp tài khoản, khôi phục mật khẩu hoặc liên kết căn hộ.</p>
+                    <button id="login-submit" class="btn btn-primary login-submit" type="submit"><span>Đăng nhập</span></button>
+                </form>
+                <details class="demo-accounts">
+                    <summary>Tài khoản dùng thử</summary>
+                    <p>Dữ liệu minh họa khi chạy ở chế độ demo. Mật khẩu: <code>123456</code>.</p>
+                    <ul><li>Căn hộ A1205: <code>cudan_a1205</code></li><li>Căn hộ B0402: <code>cudan_b0402</code></li></ul>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <div id="resident-view" class="app-container" hidden>
+        <aside id="sidebar" class="sidebar" aria-label="Điều hướng cư dân">
+            <div class="sidebar-header">
+                <div class="logo-badge" aria-hidden="true">🏢</div>
+                <div class="brand-info"><h1>BLUE MOON</h1><span>FEE MANAGEMENT (BMFM)</span></div>
+            </div>
+            <nav class="sidebar-menu" aria-label="Các mục cổng cư dân">
+                <div class="menu-category">KHÔNG GIAN CƯ DÂN</div>
+                <a class="nav-item active" href="#overview" data-page-link aria-current="page"><span class="icon" aria-hidden="true">▦</span><span>Tổng quan</span></a>
+                <a class="nav-item" href="#household-panel" data-page-link><span class="icon" aria-hidden="true">🏠</span><span>Căn hộ & thành viên</span></a>
+                <a class="nav-item" href="#vehicles-panel" data-page-link><span class="icon" aria-hidden="true">🛵</span><span>Phương tiện</span></a>
+                <a class="nav-item" href="#bills-panel" data-page-link><span class="icon" aria-hidden="true">💳</span><span>Khoản thu & công nợ</span></a>
+                <a class="nav-item" href="#receipts-panel" data-page-link><span class="icon" aria-hidden="true">🧾</span><span>Lịch sử thanh toán</span></a>
+                <a class="nav-item" href="#proposals-panel" data-page-link><span class="icon" aria-hidden="true">📝</span><span>Yêu cầu & kiến nghị</span></a>
+                <div class="menu-category">CÁ NHÂN</div>
+                <a class="nav-item" href="#account" data-page-link><span class="icon" aria-hidden="true">👤</span><span>Thông tin tài khoản</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div id="sidebar-avatar" class="avatar" aria-hidden="true"></div>
+                    <div class="user-meta"><div id="sidebar-name" class="name"></div><span class="role-badge">Cư dân / Chủ hộ</span></div>
+                </div>
+            </div>
+        </aside>
+        <button id="menu-backdrop" class="menu-backdrop" aria-label="Đóng menu" hidden></button>
+
+        <div class="main-wrapper">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="menu-toggle" class="btn-icon menu-toggle" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+                    <div><p class="topbar-caption">CỔNG CƯ DÂN BLUE MOON</p><h2 id="page-title" class="page-title" tabindex="-1">Tổng quan</h2></div>
+                </div>
+                <div class="topbar-right">
+                    <span id="topbar-apartment" class="apartment-chip"></span>
+                    <button id="logout-button" class="btn btn-danger-subtle" type="button">Đăng xuất</button>
+                    <button id="theme-toggle" class="btn-icon" type="button" aria-label="Bật giao diện tối" aria-pressed="false">🌓</button>
+                </div>
+            </header>
+            <div class="role-permission-banner role-cudan">
+                <span class="banner-badge">🏡 VAI TRÒ: CƯ DÂN / CHỦ HỘ</span>
+                <p class="banner-text"><strong id="greeting"></strong> Bạn đang xem thông tin căn hộ được liên kết với tài khoản của mình.</p>
+            </div>
+
+            <main id="resident-content" class="content-area" aria-labelledby="page-title">
+                <div id="session-message" class="notice error" role="alert" hidden></div>
+                <div id="pending-payment-notice" class="notice" role="status" hidden><p>Có giao dịch chưa xác định kết quả. Hãy kiểm tra lại giao dịch này trước khi tạo lần nộp mới.</p><button id="resume-payment" class="btn btn-secondary btn-sm" type="button">Mở lại giao dịch</button></div>
+                <section id="unlinked-notice" class="notice" hidden>
+                    <h2>Tài khoản chưa liên kết căn hộ</h2>
+                    <p>Vui lòng liên hệ Ban quản trị để xác nhận thông tin và liên kết tài khoản với căn hộ của bạn.</p>
+                </section>
+                <section id="overview" data-page="overview">
+                    <section id="apartment-card" class="resident-banner" aria-labelledby="apartment-heading" hidden>
+                        <div><p class="resident-caption">CỔNG THÔNG TIN CƯ DÂN CHUNG CƯ BLUE MOON</p><h2 id="apartment-heading">Căn hộ: <span id="apartment-title"></span></h2><p id="apartment-description"></p></div>
+                        <span id="apartment-status" class="resident-status"></span>
+                    </section>
+
+                    <div id="overview-details" hidden>
+                        <div class="section-heading"><div><h2>Tình hình căn hộ</h2><p>Toàn bộ kỳ thu của căn hộ, không phụ thuộc bộ lọc công nợ.</p></div><a class="btn btn-primary" href="#bills-panel" data-page-link>Xem khoản thu</a></div>
+                        <div class="stats-grid">
+                            <div class="stat-card"><div><div class="stat-label">Tổng phải nộp</div><div id="overview-total-due" class="stat-value">—</div></div><span class="stat-icon" aria-hidden="true">📋</span></div>
+                            <div class="stat-card success"><div><div class="stat-label">Tổng đã nộp</div><div id="overview-total-paid" class="stat-value">—</div></div><span class="stat-icon" aria-hidden="true">✓</span></div>
+                            <div class="stat-card danger"><div><div class="stat-label">Tổng còn nợ</div><div id="overview-total-debt" class="stat-value">—</div></div><span class="stat-icon" aria-hidden="true">💳</span></div>
+                        </div>
+                        <p id="overview-bills-notice" class="notice" role="status" hidden></p>
+                        <div class="section-heading"><div><h2>Thông tin & dịch vụ</h2><p>Chọn một mục để xem danh sách đầy đủ và thực hiện yêu cầu.</p></div></div>
+                        <div class="service-grid">
+                            <a class="service-card" href="#household-panel" data-page-link><span class="service-icon" aria-hidden="true">🏠</span><h3>Căn hộ & thành viên</h3><strong id="overview-members">Đang tải…</strong><p>Thông tin liên hệ, danh sách thành viên và khai báo người cư trú.</p><span class="service-action">Xem thông tin căn hộ</span></a>
+                            <a class="service-card" href="#vehicles-panel" data-page-link><span class="service-icon" aria-hidden="true">🛵</span><h3>Phương tiện gửi xe</h3><strong id="overview-vehicles">Đang tải…</strong><p>Danh sách xe được ghi nhận và gửi yêu cầu đăng ký gửi xe.</p><span class="service-action">Xem phương tiện</span></a>
+                            <a class="service-card" href="#proposals-panel" data-page-link><span class="service-icon" aria-hidden="true">📝</span><h3>Yêu cầu & kiến nghị</h3><strong id="overview-proposals">Đang tải…</strong><p>Theo dõi khai báo, tiến độ xử lý và phản hồi từ Ban quản trị.</p><span class="service-action">Xem yêu cầu đã gửi</span></a>
+                        </div>
+                    </div>
+                </section>
+                <div id="household-panel" data-page="household-panel" hidden>
+                    <section class="panel-card" aria-labelledby="household-heading">
+                        <div class="panel-header"><h2 id="household-heading" class="panel-title">Thông tin căn hộ</h2><button id="edit-contact" class="btn btn-primary btn-sm" type="button" disabled>Cập nhật liên hệ</button></div>
+                        <p id="contact-success" class="notice success members-feedback" role="status" hidden></p>
+                        <table class="data-table household-table"><tbody>
+                            <tr><th scope="row">Số căn hộ</th><td id="household-number"></td></tr>
+                            <tr><th scope="row">Chủ hộ</th><td id="household-owner"></td></tr>
+                            <tr><th scope="row">Số điện thoại liên hệ</th><td id="household-phone"></td></tr>
+                            <tr><th scope="row">Diện tích</th><td><span id="apartment-area"></span> m²</td></tr>
+                            <tr><th scope="row">Tầng</th><td id="apartment-floor"></td></tr>
+                            <tr><th scope="row">Ngày chuyển đến</th><td id="apartment-move-in"></td></tr>
+                            <tr><th scope="row">Trạng thái căn hộ</th><td id="household-status"></td></tr>
+                        </tbody></table>
+                    </section>
+                    <section id="members-panel" class="panel-card" aria-labelledby="members-heading" hidden>
+                        <div class="panel-header">
+                            <h2 id="members-heading" class="panel-title">Thành viên gia đình</h2>
+                            <div class="panel-actions">
+                                <button id="retry-members" class="btn btn-secondary btn-sm" type="button" hidden>Thử lại</button>
+                                <button id="add-member" class="btn btn-primary btn-sm" type="button" disabled>Khai báo thành viên</button>
+                            </div>
+                        </div>
+                        <p class="text-secondary members-feedback">Danh sách chính thức do BQT cập nhật. Khai báo mới được gửi thành yêu cầu chờ duyệt.</p>
+                        <p id="members-error" class="notice error members-feedback" role="alert" hidden></p>
+                        <p id="members-success" class="notice success members-feedback" role="status" hidden></p>
+                        <div class="table-responsive">
+                            <table id="members-table" class="data-table members-table responsive-table">
+                                <thead><tr><th scope="col">STT</th><th scope="col">Họ và tên</th><th scope="col">Ngày sinh</th><th scope="col">Giới tính</th><th scope="col">Quan hệ với chủ hộ</th><th scope="col">CCCD</th><th scope="col">Số điện thoại</th></tr></thead>
+                                <tbody id="members-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="table-footer"><p id="members-count" role="status">Đang tải dữ liệu…</p></div>
+                    </section>
+
+                </div>
+                <section id="vehicles-panel" data-page="vehicles-panel" class="panel-card" aria-labelledby="vehicles-heading" hidden>
+                    <div class="panel-header">
+                        <h2 id="vehicles-heading" class="panel-title">Phương tiện gửi xe</h2>
+                        <div class="panel-actions">
+                            <button id="retry-vehicles" class="btn btn-secondary btn-sm" type="button" hidden>Thử lại</button>
+                            <button id="add-vehicle" class="btn btn-primary btn-sm" type="button" disabled>Đăng ký gửi xe</button>
+                        </div>
+                    </div>
+                    <p class="text-secondary vehicles-feedback">Đăng ký gửi xe sẽ tạo yêu cầu chờ BQT xử lý; danh sách dưới đây là xe đã được ghi nhận chính thức.</p>
+                    <p id="vehicles-error" class="notice error vehicles-feedback" role="alert" hidden></p>
+                    <p id="vehicles-success" class="notice success vehicles-feedback" role="status" hidden></p>
+                    <div class="table-responsive">
+                        <table id="vehicles-table" class="data-table vehicles-table responsive-table">
+                            <thead><tr><th scope="col">STT</th><th scope="col">Loại xe</th><th scope="col">Biển số</th><th scope="col">Tên / Nhãn hiệu</th><th scope="col">Ngày đăng ký</th></tr></thead>
+                            <tbody id="vehicles-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div class="table-footer"><p id="vehicles-count" role="status">Đang tải dữ liệu…</p></div>
+                </section>
+
+                <section id="bills-panel" data-page="bills-panel" aria-labelledby="bills-heading" hidden>
+                    <div class="stats-grid">
+                        <div class="stat-card"><div class="stat-info"><div class="stat-label">Tổng phải nộp</div><div id="bills-total-due" class="stat-value">—</div></div><div class="stat-icon" aria-hidden="true">📋</div></div>
+                        <div class="stat-card success"><div class="stat-info"><div class="stat-label">Tổng đã nộp</div><div id="bills-total-paid" class="stat-value">—</div></div><div class="stat-icon" aria-hidden="true">✅</div></div>
+                        <div class="stat-card danger"><div class="stat-info"><div class="stat-label">Tổng còn nợ</div><div id="bills-total-debt" class="stat-value">—</div></div><div class="stat-icon" aria-hidden="true">💳</div></div>
+                    </div>
+                    <div class="panel-card">
+                        <div class="panel-header">
+                            <h2 id="bills-heading" class="panel-title">Khoản thu & công nợ</h2>
+                            <button id="refresh-bills" class="btn btn-secondary btn-sm" type="button">Làm mới</button>
+                        </div>
+                        <div class="bill-filters">
+                            <div><label class="form-label" for="bill-period">Kỳ thu</label><select id="bill-period" class="form-control" disabled><option value="">Tất cả kỳ thu</option></select></div>
+                            <div><label class="form-label" for="bill-payment-status">Trạng thái thanh toán</label><select id="bill-payment-status" class="form-control" disabled><option value="">Tất cả trạng thái</option><option value="CHUA_NOP">Chưa nộp</option><option value="NOP_THIEU">Nộp thiếu</option><option value="DA_NOP_DU">Đã nộp đủ</option></select></div>
+                            <button id="reset-bill-filters" class="btn btn-secondary" type="button">Xóa bộ lọc</button>
+                        </div>
+                        <p id="bills-demo" class="notice bills-feedback" hidden>Các khoản thu được đánh dấu là dữ liệu thử, dùng để trải nghiệm chức năng thanh toán.</p>
+                        <p id="bills-error" class="notice error bills-feedback" role="alert" hidden></p>
+                        <div id="bills-success" class="notice success bills-feedback" role="status" hidden></div>
+                        <p id="bills-warning" class="notice error bills-feedback" role="status" hidden></p>
+                        <div class="payment-selection">
+                            <div><strong id="selected-bills-summary">Chưa chọn khoản thu.</strong><p class="text-secondary">Chọn tất cả chỉ áp dụng cho khoản còn nợ đang hiển thị. Đổi bộ lọc sẽ bỏ chọn.</p></div>
+                            <div class="panel-actions"><button id="clear-selected-bills" class="btn btn-secondary" type="button" disabled>Bỏ chọn</button><button id="pay-selected-bills" class="btn btn-primary" type="button" disabled>Thanh toán khoản đã chọn</button></div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="bills-table" class="data-table bills-table responsive-table">
+                                <thead><tr><th scope="col"><label class="select-all-label"><input id="select-all-bills" type="checkbox" disabled> Chọn</label></th><th scope="col">Khoản thu</th><th scope="col">Kỳ thu / Hạn nộp</th><th scope="col">Phải nộp</th><th scope="col">Đã nộp</th><th scope="col">Còn nợ</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                                <tbody id="bills-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="table-footer"><p id="bills-count" role="status">Đang tải khoản thu…</p><span>Tổng tiền phía trên theo bộ lọc đang chọn.</span></div>
+                    </div>
+                </section>
+
+                <section id="receipts-panel" data-page="receipts-panel" class="panel-card" aria-labelledby="receipts-heading" hidden>
+                    <div class="panel-header"><h2 id="receipts-heading" class="panel-title">Lịch sử thanh toán</h2><button id="refresh-receipts" class="btn btn-secondary btn-sm" type="button">Làm mới</button></div>
+                    <div class="bill-filters">
+                        <div><label class="form-label" for="receipt-period">Kỳ thu</label><select id="receipt-period" class="form-control" disabled><option value="">Tất cả kỳ thu</option></select></div>
+                        <div><label class="form-label" for="receipt-search">Tìm mã phiếu / Mã giao dịch</label><input id="receipt-search" class="form-control" type="search" maxlength="100" placeholder="Nhập mã phiếu hoặc mã GD" disabled></div>
+                        <button id="reset-receipt-filters" class="btn btn-secondary" type="button" disabled>Xóa bộ lọc</button>
+                    </div>
+                    <p id="receipts-error" class="notice error bills-feedback" role="alert" hidden></p>
+                    <p class="text-secondary bills-feedback">Lịch sử chỉ gồm phiếu đã lưu. Tiền đã nộp trong dữ liệu demo chưa có phiếu sẽ không xuất hiện tại đây. Phiếu mô phỏng luôn được đánh dấu trong danh sách và bản in.</p>
+                    <div class="table-responsive"><table id="receipts-table" class="data-table receipts-table responsive-table">
+                        <thead><tr><th scope="col">Phiếu / Giao dịch</th><th scope="col">Khoản thu / Kỳ thu</th><th scope="col">Ngày nộp</th><th scope="col">Số tiền</th><th scope="col">Phương thức</th><th scope="col">Thao tác</th></tr></thead><tbody id="receipts-tbody"></tbody>
+                    </table></div>
+                    <div class="table-footer"><p id="receipts-count" role="status">Đang tải phiếu thu…</p><strong id="receipts-total"></strong></div>
+                </section>
+                <section id="proposals-panel" data-page="proposals-panel" class="panel-card" aria-labelledby="proposals-heading" hidden>
+                    <div class="panel-header">
+                        <h2 id="proposals-heading" class="panel-title">Yêu cầu & kiến nghị</h2>
+                        <div class="panel-actions">
+                            <button id="retry-proposals" class="btn btn-secondary btn-sm" type="button">Làm mới</button>
+                            <button id="add-proposal" class="btn btn-primary btn-sm" type="button" disabled>Gửi kiến nghị</button>
+                        </div>
+                    </div>
+                    <p class="text-secondary proposals-feedback">Theo dõi khai báo thành viên, đăng ký xe và kiến nghị của căn hộ. BQT xử lý yêu cầu và cập nhật danh sách chính thức.</p>
+                    <p id="proposals-error" class="notice error proposals-feedback" role="alert" hidden></p>
+                    <p id="proposals-success" class="notice success proposals-feedback" role="status" hidden></p>
+                    <div class="table-responsive">
+                        <table id="proposals-table" class="data-table proposals-table responsive-table">
+                            <thead><tr><th scope="col">Yêu cầu / Phân loại</th><th scope="col">Ngày gửi / Người gửi</th><th scope="col">Trạng thái</th><th scope="col">Nội dung</th><th scope="col">Phản hồi BQT</th></tr></thead>
+                            <tbody id="proposals-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div class="table-footer"><p id="proposals-count" role="status">Đang tải dữ liệu…</p></div>
+                </section>
+
+                <section id="account" data-page="account" hidden class="panel-card" aria-labelledby="account-heading">
+                    <div class="panel-header"><h2 id="account-heading" class="panel-title">Thông tin tài khoản</h2></div>
+                    <table class="data-table"><tbody>
+                        <tr><th scope="row">Họ và tên</th><td id="account-name"></td></tr>
+                        <tr><th scope="row">Tên đăng nhập</th><td id="account-username"></td></tr>
+                        <tr><th scope="row">Số điện thoại</th><td id="account-phone"></td></tr>
+                        <tr><th scope="row">Vai trò</th><td>Cư dân</td></tr>
+                    </tbody></table>
+                </section>
+
+                <p class="portal-footer">BLUE MOON · Cổng thông tin cư dân · Liên hệ Ban quản trị khi cần hỗ trợ.</p>
+            </main>
+        </div>
+    </div>
+
+    <dialog id="contact-dialog" class="modal-dialog" aria-labelledby="contact-title">
+        <form id="contact-form" novalidate>
+            <div class="modal-header">
+                <h2 id="contact-title" class="modal-title">Cập nhật liên hệ căn hộ</h2>
+                <button class="modal-close" type="button" data-close-contact aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-secondary contact-description">Số điện thoại để Ban quản trị liên hệ căn hộ của bạn.</p>
+                <div id="contact-error" class="notice error" role="alert" hidden></div>
+                <div class="form-group">
+                    <label class="form-label" for="contact-phone">Số điện thoại liên hệ *</label>
+                    <input id="contact-phone" class="form-control" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" required autofocus aria-describedby="contact-hint contact-phone-error">
+                    <p id="contact-hint" class="text-secondary">Nhập 10–11 chữ số, bắt đầu bằng 0.</p>
+                    <span id="contact-phone-error" class="field-error" hidden>Số điện thoại chưa đúng định dạng.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" data-close-contact>Hủy</button>
+                <button id="save-contact" class="btn btn-primary" type="submit">Lưu thay đổi</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="member-dialog" class="modal-dialog member-dialog" aria-labelledby="member-title">
+        <form id="member-form">
+            <div class="modal-header">
+                <h2 id="member-title" class="modal-title">Khai báo thành viên gia đình</h2>
+                <button class="modal-close" type="button" data-close-member aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="member-error" class="notice error" role="alert" hidden></div>
+                <div class="form-group">
+                    <label class="form-label" for="member-name">Họ và tên *</label>
+                    <input id="member-name" class="form-control" name="ho_ten" maxlength="100" required autofocus>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="member-relation">Quan hệ với chủ hộ *</label>
+                        <select id="member-relation" class="form-control" name="quan_he_chu_ho" required>
+                            <option value="">-- Chọn quan hệ --</option>
+                            <option>Vợ</option><option>Chồng</option><option>Con</option><option>Bố</option><option>Mẹ</option><option>Anh/Chị/Em</option><option>Người thân</option><option>Người thuê</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="member-gender">Giới tính *</label>
+                        <select id="member-gender" class="form-control" name="gioi_tinh" required>
+                            <option value="">-- Chọn giới tính --</option>
+                            <option value="NAM">Nam</option><option value="NU">Nữ</option><option value="KHAC">Khác</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="member-birthday">Ngày sinh *</label>
+                        <input id="member-birthday" class="form-control" name="ngay_sinh" type="date" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="member-cccd">CCCD / Mã định danh</label>
+                        <input id="member-cccd" class="form-control" name="so_cccd" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" title="Nhập đúng 12 chữ số hoặc để trống" placeholder="12 chữ số hoặc để trống">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="member-phone">Số điện thoại</label>
+                    <input id="member-phone" class="form-control" name="so_dien_thoai" type="tel" inputmode="numeric" pattern="0[0-9]{9,10}" maxlength="11" title="Nhập 10–11 chữ số bắt đầu bằng 0 hoặc để trống" placeholder="Có thể để trống">
+                </div>
+                <p class="text-secondary">Thông tin sẽ được gửi cho BQT xử lý, chưa thêm vào danh sách thành viên. Việc thay đổi chủ hộ cần liên hệ BQT.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" data-close-member>Hủy</button>
+                <button id="save-member" class="btn btn-primary" type="submit">Gửi yêu cầu</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="vehicle-dialog" class="modal-dialog" aria-labelledby="vehicle-title">
+        <form id="vehicle-form" novalidate>
+            <div class="modal-header">
+                <h2 id="vehicle-title" class="modal-title">Đăng ký gửi xe</h2>
+                <button class="modal-close" type="button" data-close-vehicle aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="vehicle-error" class="notice error" role="alert" hidden></div>
+                <div class="form-group">
+                    <label class="form-label" for="vehicle-type">Loại phương tiện *</label>
+                    <select id="vehicle-type" class="form-control" name="loai_xe" required>
+                        <option value="XE_MAY">Xe máy</option><option value="O_TO">Ô tô</option><option value="XE_DAP_DIEN">Xe đạp điện</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="vehicle-plate">Biển số *</label>
+                    <input id="vehicle-plate" class="form-control" name="bien_so" maxlength="20" placeholder="Ví dụ: 29B1-123.45" required autofocus aria-describedby="vehicle-plate-hint">
+                    <p id="vehicle-plate-hint" class="text-secondary">Biển số gồm chữ và số; có thể dùng dấu chấm, gạch ngang hoặc khoảng trắng.</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="vehicle-name">Tên / Nhãn hiệu xe</label>
+                    <input id="vehicle-name" class="form-control" name="ten_xe" maxlength="100" placeholder="Ví dụ: Honda Vision / Mazda CX-5">
+                </div>
+                <p class="text-secondary">Thông tin sẽ được gửi cho BQT xử lý, chưa thêm vào danh sách xe hoặc thay đổi phí kỳ thu.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" data-close-vehicle>Hủy</button>
+                <button id="save-vehicle" class="btn btn-primary" type="submit">Gửi yêu cầu</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="proposal-dialog" class="modal-dialog member-dialog" aria-labelledby="proposal-title">
+        <form id="proposal-form">
+            <div class="modal-header">
+                <h2 id="proposal-title" class="modal-title">Gửi kiến nghị tới BQT</h2>
+                <button class="modal-close" type="button" data-close-proposal aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="proposal-error" class="notice error" role="alert" hidden></div>
+                <div class="form-group">
+                    <label class="form-label" for="proposal-subject">Tiêu đề *</label>
+                    <input id="proposal-subject" class="form-control" name="tieu_de" maxlength="200" required autofocus>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="proposal-type">Loại yêu cầu *</label>
+                    <select id="proposal-type" class="form-control" name="loai_yeu_cau" required>
+                        <option value="">-- Chọn loại yêu cầu --</option>
+                        <option value="SUA_CHUA">Sửa chữa</option><option value="AN_NINH">An ninh</option>
+                        <option value="VE_SINH">Vệ sinh</option><option value="THU_PHI">Thu phí</option>
+                        <option value="TIEN_ICH">Tiện ích</option><option value="KHAC">Khác</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="proposal-content">Nội dung *</label>
+                    <textarea id="proposal-content" class="form-control" name="noi_dung" rows="6" maxlength="4000" required></textarea>
+                </div>
+                <p class="text-secondary">Yêu cầu được gửi từ căn hộ đang đăng nhập và ở trạng thái chờ duyệt.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" data-close-proposal>Hủy</button>
+                <button id="save-proposal" class="btn btn-primary" type="submit">Gửi yêu cầu</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="payment-dialog" class="modal-dialog payment-dialog" aria-labelledby="payment-title">
+        <div class="modal-header">
+            <div><p class="modal-eyebrow">BLUE MOON · THANH TOÁN</p><h2 id="payment-title" class="modal-title">Chuyển khoản ngân hàng</h2></div>
+            <button class="modal-close" type="button" data-close-payment aria-label="Đóng">&times;</button>
+        </div>
+        <div class="modal-body">
+            <ol class="checkout-steps" aria-label="Các bước thanh toán"><li>Chọn khoản thu</li><li aria-current="step">Chuyển khoản</li><li>Nhận phiếu thu</li></ol>
+            <p id="payment-loading" class="payment-loading" role="status" hidden>Đang chuẩn bị thông tin thanh toán…</p>
+            <p id="payment-error" class="notice error" role="alert" hidden></p>
+            <div id="payment-details" hidden>
+                <div class="payment-overview"><span class="apartment-chip">Căn hộ <strong id="payment-apartment"></strong></span><span id="payment-state" class="payment-state" role="status">Chờ xác nhận</span></div>
+                <div class="payment-checkout">
+                    <div class="payment-qr-card">
+                        <p class="qr-brand">BLUE MOON</p>
+                        <h3>Mã QR thanh toán</h3>
+                        <div class="payment-qr">
+                            <img id="payment-qr" width="240" height="280" alt="Mã QR với thông tin tài khoản mẫu, không dùng chuyển tiền thật" referrerpolicy="no-referrer" hidden>
+                            <p id="payment-qr-error" class="text-secondary" hidden>Chưa tải được mã QR. Chọn Cập nhật mã QR để thử lại.</p>
+                        </div>
+                        <p class="qr-caption">Nội dung và số tiền được điền theo giao dịch đã chọn.</p>
+                        <span class="qr-method">VietQR · Chuyển khoản ngân hàng</span>
+                    </div>
+                    <div class="payment-transfer">
+                        <div class="payment-total"><span>Số tiền thanh toán</span><div><strong id="payment-amount"></strong><button class="copy-button" type="button" data-copy-payment="payment-amount" aria-label="Sao chép số tiền">Sao chép</button></div></div>
+                        <dl class="payment-info">
+                            <div><dt>Ngân hàng</dt><dd id="payment-bank"></dd></div>
+                            <div><dt>Số tài khoản</dt><dd class="copy-value"><strong id="payment-account"></strong><button class="copy-button" type="button" data-copy-payment="payment-account" aria-label="Sao chép số tài khoản">Sao chép</button></dd></div>
+                            <div><dt>Người thụ hưởng</dt><dd id="payment-account-name"></dd></div>
+                        </dl>
+                        <div class="transfer-reference"><span>Nội dung chuyển khoản</span><div class="copy-value"><strong id="payment-content"></strong><button class="copy-button" type="button" data-copy-payment="payment-content" aria-label="Sao chép nội dung chuyển khoản">Sao chép</button></div><p>Giữ nguyên nội dung để đối chiếu đúng căn hộ và khoản thu.</p></div>
+                        <p id="payment-copy-status" class="copy-status" role="status" aria-live="polite"></p>
+                        <p class="payment-reference">Mã giao dịch: <span id="payment-transaction"></span></p>
+                    </div>
+                </div>
+            </div>
+            <details class="payment-breakdown" open><summary>Chi tiết khoản thanh toán <span id="payment-item-count"></span></summary><div id="payment-items" class="payment-items"></div><p id="payment-edit-hint" class="text-secondary" hidden>Bạn có thể nộp một phần. Sau khi sửa số tiền, chọn Cập nhật mã QR.</p></details>
+            <p class="payment-environment"><span>Dữ liệu thử</span> Tài khoản và QR là thông tin mẫu. Xác nhận chỉ ghi nhận phiếu thử, chưa đối soát ngân hàng; không chuyển tiền thật.</p>
+        </div>
+        <div class="modal-footer">
+            <button id="reload-payment-debt" class="btn btn-secondary" type="button">Làm mới công nợ</button>
+            <div class="panel-actions"><button id="refresh-payment" class="btn btn-secondary" type="button">Cập nhật mã QR</button><button id="confirm-payment" class="btn btn-primary" type="button" disabled>Xác nhận giao dịch</button></div>
+        </div>
+    </dialog>
+    <dialog id="receipt-dialog" class="modal-dialog receipt-dialog" aria-labelledby="receipt-title">
+        <div class="modal-header"><h2 id="receipt-title" class="modal-title">Chi tiết phiếu thu</h2><button class="modal-close" type="button" data-close-receipt aria-label="Đóng">&times;</button></div>
+        <div class="modal-body">
+            <p id="receipt-loading" class="text-secondary" role="status" hidden>Đang tải phiếu thu…</p>
+            <p id="receipt-error" class="notice error" role="alert" hidden></p>
+            <article id="receipt-paper" class="receipt-paper" hidden>
+                <header class="receipt-letterhead"><p>BAN QUẢN TRỊ CHUNG CƯ BLUE MOON</p><div><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><p>Độc lập - Tự do - Hạnh phúc</p></div></header>
+                <h2 class="receipt-heading">BIÊN LAI THU TIỀN</h2>
+                <p id="receipt-demo-label" class="receipt-demo" hidden>MÔ PHỎNG - KHÔNG XÁC NHẬN CHUYỂN TIỀN THẬT</p>
+                <dl class="receipt-facts">
+                    <div><dt>Mã phiếu:</dt><dd id="receipt-code"></dd></div><div><dt>Ngày nộp:</dt><dd id="receipt-date"></dd></div>
+                    <div><dt>Căn hộ:</dt><dd id="receipt-apartment"></dd></div><div><dt>Người nộp:</dt><dd id="receipt-payer"></dd></div>
+                    <div><dt>Mã giao dịch:</dt><dd id="receipt-transaction"></dd></div><div><dt>Phương thức:</dt><dd id="receipt-method"></dd></div>
+                </dl>
+                <table class="receipt-line-table"><thead><tr><th scope="col">Nội dung thu</th><th scope="col">Kỳ thu</th><th scope="col">Số tiền (VNĐ)</th></tr></thead><tbody><tr><td id="receipt-fee"></td><td id="receipt-period-name"></td><td id="receipt-amount"></td></tr></tbody></table>
+                <p class="receipt-words"><strong>Số tiền bằng chữ: </strong><span id="receipt-words"></span>.</p>
+                <p id="receipt-note" class="receipt-note"></p>
+                <div class="receipt-signatures"><div><strong>Người nộp tiền</strong><p>(Ký, ghi rõ họ tên)</p></div><div><strong>Đơn vị thu</strong><p>(Ký, ghi rõ họ tên)</p></div></div>
+            </article>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" type="button" data-close-receipt>Đóng</button><button id="retry-receipt" class="btn btn-secondary" type="button" hidden>Thử lại</button><label class="paper-selector">Khổ giấy <select id="receipt-paper-size" class="form-control"><option value="A4">A4</option><option value="A5">A5</option></select></label><button id="print-receipt" class="btn btn-primary" type="button" disabled>In biên lai</button></div>
+    </dialog>
+</body>
+</html>
