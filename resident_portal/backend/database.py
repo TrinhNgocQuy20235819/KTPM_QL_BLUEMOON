@@ -116,7 +116,7 @@ def initialize(database_path, *, demo=False):
                     mat_khau_hash TEXT NOT NULL,
                     ho_ten TEXT NOT NULL,
                     vai_tro TEXT NOT NULL CHECK (
-                        vai_tro IN ('CU_DAN', 'ADMIN', 'BAN_QUAN_TRI', 'KE_TOAN')
+                        vai_tro IN ('CU_DAN', 'ADMIN', 'BAN_QUAN_LY', 'KE_TOAN')
                     ),
                     ma_ho INTEGER REFERENCES HO_KHAU(ma_ho) ON DELETE SET NULL,
                     so_dien_thoai TEXT,

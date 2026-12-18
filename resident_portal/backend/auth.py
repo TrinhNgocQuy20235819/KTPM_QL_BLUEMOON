@@ -54,7 +54,7 @@ class AuthService:
                 conn.commit()
                 raise APIError(401, "Tên đăng nhập hoặc mật khẩu chưa chính xác.", "INVALID_CREDENTIALS")
             if user["trang_thai"] != "HOAT_DONG":
-                raise APIError(403, "Tài khoản đã bị khóa. Vui lòng liên hệ Ban quản trị.", "ACCOUNT_LOCKED")
+                raise APIError(403, "Tài khoản đã bị khóa. Vui lòng liên hệ Ban quản lý.", "ACCOUNT_LOCKED")
             if user["vai_tro"] != "CU_DAN":
                 raise APIError(403, "Cổng này dành cho tài khoản cư dân.", "RESIDENT_ONLY")
             token, csrf = new_token(), new_token()

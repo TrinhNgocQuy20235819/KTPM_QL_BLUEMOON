@@ -157,7 +157,7 @@ class ResidentHandler(BaseHTTPRequestHandler):
         elif method == "POST" and path in ("/api/resident/members", "/api/resident/vehicles", "/api/proposals/review"):
             self.mutation_session(token)
             self.read_body()
-            raise APIError(403, "Cư dân chỉ được gửi yêu cầu qua /api/proposals. Việc duyệt và cập nhật dữ liệu thuộc BQT.", "FORBIDDEN")
+            raise APIError(403, "Cư dân chỉ được gửi yêu cầu qua /api/proposals. Việc duyệt và cập nhật dữ liệu thuộc BQL.", "FORBIDDEN")
         elif method == "GET" and path.startswith("/api/resident/receipts/"):
             session = self.server.auth.current(token)
             data = get_receipt(self.server.auth.database_path, session["user"]["ma_tk"], unquote(path.removeprefix("/api/resident/receipts/")))

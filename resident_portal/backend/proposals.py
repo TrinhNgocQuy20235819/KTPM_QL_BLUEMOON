@@ -1,4 +1,4 @@
-"""Cư dân gửi khai báo/kiến nghị; BQT xử lý và cập nhật dữ liệu chính thức."""
+"""Cư dân gửi khai báo/kiến nghị; BQL xử lý và cập nhật dữ liệu chính thức."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -10,7 +10,7 @@ PROPOSAL_TYPES = ("SUA_CHUA", "AN_NINH", "VE_SINH", "THU_PHI", "TIEN_ICH", "KHAC
 
 
 def proposal_content(body):
-    """Chuẩn hóa khai báo thành nội dung BQT có thể đọc, không ghi sổ cư dân/xe."""
+    """Chuẩn hóa khai báo thành nội dung BQL có thể đọc, không ghi sổ cư dân/xe."""
     declaration = body.get("loai_khai_bao")
     if declaration is not None:
         if set(body) != {"loai_khai_bao", "du_lieu"} or not isinstance(body["du_lieu"], dict):

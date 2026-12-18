@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Bộ kiểm thử tích hợp tự động cho Server entrypoint và phân hệ Admin / Ban Quản Trị
+Bộ kiểm thử tích hợp tự động cho Server entrypoint và phân hệ Admin / Ban Quản Lý
 theo đặc tả SRS (Mục 6.3 Ma trận Truy vết RTM).
 Chạy trên file SQLite tạm thời, hoàn toàn cô lập với database.db thật.
 """
@@ -20,7 +20,7 @@ import backend.helpers as helpers
 from backend.router import BlueMoonRequestHandler
 
 
-class TestBMFMAdminAndBQT(unittest.TestCase):
+class TestBMFMAdminAndBQL(unittest.TestCase):
     """Kiểm thử end-to-end qua HTTP Server thật trên CSDL SQLite tạm."""
 
     @classmethod
@@ -70,8 +70,9 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
             headers.update(extra_headers)
 
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
-            with urllib.request.urlopen(req) as resp:
+            with opener.open(req) as resp:
                 raw = resp.read().decode("utf-8")
                 try:
                     return resp.status, json.loads(raw)
@@ -111,7 +112,7 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
                 "/api/apartments",
                 {"so_can_ho": "Z9999", "dien_tich": 80, "so_tang": 9},
                 token=tok,
-                extra_headers={"X-User-Role": "BAN_QUAN_TRI"}
+                extra_headers={"X-User-Role": "BAN_QUAN_LY"}
             )
             self.assertEqual(status, 403)
             self.assertEqual(res.get("error_code"), "ERR_FORBIDDEN")
@@ -179,10 +180,10 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
         self.assertEqual(st_root, 403)
         self.assertEqual(res_root.get("error_code"), "ERR_PROTECTED_ADMIN")
 
-    def test_04_bqt_apartments_residents_and_owner_approval(self):
-        """TC-APT-01..04, TC-RES-01..04, BR-16: BQT độc quyền ghi, toàn vẹn ma_chu_ho & duyệt chủ hộ."""
+    def test_04_bql_apartments_residents_and_owner_approval(self):
+        """TC-APT-01..04, TC-RES-01..04, BR-16: BQL độc quyền ghi, toàn vẹn ma_chu_ho & duyệt chủ hộ."""
         admin_token = self.login("admin", "admin123")
-        bqt_token = self.login("bqt_truongban", "bqt123")
+        bql_token = self.login("bql_truongban", "bql123")
 
         # 1. ADMIN không được thêm căn hộ (BR-03)
         st_admin_apt, _ = self.request("POST", "/api/apartments", {
@@ -190,16 +191,16 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
         }, token=admin_token)
         self.assertEqual(st_admin_apt, 403)
 
-        # 2. BQT tạo 2 căn hộ mới
+        # 2. BQL tạo 2 căn hộ mới
         st_a1, res_a1 = self.request("POST", "/api/apartments", {
             "so_can_ho": "T0101", "dien_tich": 75.5, "so_tang": 1, "trang_thai": "DANG_O"
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_a1, 201)
         ho_1 = res_a1["data"]["ma_ho"]
 
         st_a2, res_a2 = self.request("POST", "/api/apartments", {
             "so_can_ho": "T0102", "dien_tich": 80.0, "so_tang": 1, "trang_thai": "DANG_O"
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_a2, 201)
         ho_2 = res_a2["data"]["ma_ho"]
 
@@ -212,18 +213,18 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
             "gioi_tinh": "NAM",
             "quan_he_chu_ho": "Chủ hộ",
             "so_dien_thoai": "0999888777"
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_r1, 201)
         nk_1 = res_r1["data"]["ma_nk"]
 
         # Không được gán nhân khẩu của T0101 làm ma_chu_ho của T0102
         st_bad_owner, res_bad_owner = self.request("PUT", f"/api/apartments/{ho_2}", {
             "ma_chu_ho": nk_1
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_bad_owner, 400)
         self.assertEqual(res_bad_owner.get("error_code"), "ERR_INVALID_OWNER_APARTMENT")
 
-        # 4. Chủ hộ T0101 đăng ký tài khoản -> CHO_DUYET -> BQT duyệt -> Login OK
+        # 4. Chủ hộ T0101 đăng ký tài khoản -> CHO_DUYET -> BQL duyệt -> Login OK
         st_reg, res_reg = self.request("POST", "/api/auth/register", {
             "username": "cudan_t0101",
             "password": "password123",
@@ -241,11 +242,11 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
         })
         self.assertEqual(st_login_wait, 403)
 
-        st_app, _ = self.request("PUT", f"/api/users/{reg_uid}/approve", {}, token=bqt_token)
+        st_app, _ = self.request("PUT", f"/api/users/{reg_uid}/approve", {}, token=bql_token)
         self.assertEqual(st_app, 200)
 
         # Duyệt lần 2 phải báo 409
-        st_app_dup, _ = self.request("PUT", f"/api/users/{reg_uid}/approve", {}, token=bqt_token)
+        st_app_dup, _ = self.request("PUT", f"/api/users/{reg_uid}/approve", {}, token=bql_token)
         self.assertEqual(st_app_dup, 409)
 
         self.login("cudan_t0101", "password123")
@@ -254,85 +255,85 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
         st_move, _ = self.request("PUT", f"/api/residents/{nk_1}", {
             "ma_ho": ho_2,
             "quan_he_chu_ho": "Chủ hộ"
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_move, 200)
 
-        _, apts_after = self.request("GET", "/api/apartments", token=bqt_token)
+        _, apts_after = self.request("GET", "/api/apartments", token=bql_token)
         t0101 = next(a for a in apts_after["data"] if a["ma_ho"] == ho_1)
         t0102 = next(a for a in apts_after["data"] if a["ma_ho"] == ho_2)
         self.assertIsNone(t0101["ma_chu_ho"])
         self.assertEqual(t0102["ma_chu_ho"], nk_1)
 
         # 6. Chặn xóa căn hộ đã có lịch sử công nợ (ma_ho=1 từ dữ liệu mẫu) -> 409
-        st_del_restrict, res_del_restrict = self.request("DELETE", "/api/apartments/1", token=bqt_token)
+        st_del_restrict, res_del_restrict = self.request("DELETE", "/api/apartments/1", token=bql_token)
         self.assertEqual(st_del_restrict, 409)
         self.assertEqual(res_del_restrict.get("error_code"), "ERR_FINANCIAL_HISTORY_RESTRICT")
 
         # Xóa căn hộ T0101 chưa có công nợ -> 200
-        st_del_ok, _ = self.request("DELETE", f"/api/apartments/{ho_1}", token=bqt_token)
+        st_del_ok, _ = self.request("DELETE", f"/api/apartments/{ho_1}", token=bql_token)
         self.assertEqual(st_del_ok, 200)
 
-    def test_05_bqt_temporary_vehicles_and_fees_validation(self):
+    def test_05_bql_temporary_vehicles_and_fees_validation(self):
         """TC-TMP-01..03, TC-VEH-01..04, TC-FEE-01..03: Validation & đồng bộ trạng thái."""
-        bqt_token = self.login("bqt_truongban", "bqt123")
+        bql_token = self.login("bql_truongban", "bql123")
 
         # 1. Tạm trú / Tạm vắng: Tạo, chặn ngày ngược, cập nhật, xóa đồng bộ trạng thái nhân khẩu
         st_bad_date, _ = self.request("POST", "/api/temporary-residence", {
             "ma_nk": 2, "loai": "TAM_TRU", "tu_ngay": "2026-12-10", "den_ngay": "2026-12-01"
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_bad_date, 400)
 
         st_tmp, res_tmp = self.request("POST", "/api/temporary-residence", {
             "ma_nk": 2, "loai": "TAM_TRU", "tu_ngay": "2026-12-01", "den_ngay": "2026-12-10", "ly_do": "Công tác"
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_tmp, 201)
         ttv_id = res_tmp["data"]["ma_ttv"]
 
-        st_bad_loai, _ = self.request("PUT", f"/api/temporary-residence/{ttv_id}", {"loai": "SAI_LOAI"}, token=bqt_token)
+        st_bad_loai, _ = self.request("PUT", f"/api/temporary-residence/{ttv_id}", {"loai": "SAI_LOAI"}, token=bql_token)
         self.assertEqual(st_bad_loai, 400)
 
-        st_upd_tmp, _ = self.request("PUT", f"/api/temporary-residence/{ttv_id}", {"loai": "TAM_VANG"}, token=bqt_token)
+        st_upd_tmp, _ = self.request("PUT", f"/api/temporary-residence/{ttv_id}", {"loai": "TAM_VANG"}, token=bql_token)
         self.assertEqual(st_upd_tmp, 200)
 
-        st_del_tmp, _ = self.request("DELETE", f"/api/temporary-residence/{ttv_id}", token=bqt_token)
+        st_del_tmp, _ = self.request("DELETE", f"/api/temporary-residence/{ttv_id}", token=bql_token)
         self.assertEqual(st_del_tmp, 200)
 
         # 2. Phương tiện: Đăng ký, chuẩn hóa viết hoa, update kiểm tra ma_ho & trang_thai
         st_veh, res_veh = self.request("POST", "/api/vehicles", {
             "ma_ho": 1, "bien_so": "29md-999.88", "loai_xe": "XE_DAP_DIEN", "ten_xe": "VinFast Evo"
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_veh, 201)
         self.assertEqual(res_veh["data"]["bien_so"], "29MD-999.88")
         pt_id = res_veh["data"]["ma_pt"]
 
-        st_veh_bad_ho, _ = self.request("PUT", f"/api/vehicles/{pt_id}", {"ma_ho": 99999}, token=bqt_token)
+        st_veh_bad_ho, _ = self.request("PUT", f"/api/vehicles/{pt_id}", {"ma_ho": 99999}, token=bql_token)
         self.assertEqual(st_veh_bad_ho, 404)
 
-        st_veh_bad_st, _ = self.request("PUT", f"/api/vehicles/{pt_id}", {"trang_thai": "INVALID"}, token=bqt_token)
+        st_veh_bad_st, _ = self.request("PUT", f"/api/vehicles/{pt_id}", {"trang_thai": "INVALID"}, token=bql_token)
         self.assertEqual(st_veh_bad_st, 400)
 
         # 3. Khoản thu: Validate loai/cach_tinh/trang_thai khi update & chặn xóa khoản thu đang dùng
         st_fee, res_fee = self.request("POST", "/api/fees", {
             "ten_khoan_thu": "Phí test", "loai": "TU_NGUYEN", "cach_tinh": "THEO_HO", "don_gia": 10000
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_fee, 201)
         kt_id = res_fee["data"]["ma_kt"]
 
-        st_fee_bad, _ = self.request("PUT", f"/api/fees/{kt_id}", {"loai": "SAI_PHAN_LOAI"}, token=bqt_token)
+        st_fee_bad, _ = self.request("PUT", f"/api/fees/{kt_id}", {"loai": "SAI_PHAN_LOAI"}, token=bql_token)
         self.assertEqual(st_fee_bad, 400)
 
-        st_fee_del_used, res_fee_used = self.request("DELETE", "/api/fees/1", token=bqt_token)
+        st_fee_del_used, res_fee_used = self.request("DELETE", "/api/fees/1", token=bql_token)
         self.assertEqual(st_fee_del_used, 409)
         self.assertEqual(res_fee_used.get("error_code"), "ERR_FEE_IN_USE")
 
-        st_fee_del_ok, _ = self.request("DELETE", f"/api/fees/{kt_id}", token=bqt_token)
+        st_fee_del_ok, _ = self.request("DELETE", f"/api/fees/{kt_id}", token=bql_token)
         self.assertEqual(st_fee_del_ok, 200)
 
-    def test_06_proposals_admin_vs_bqt_separation(self):
-        """TC-PRO-01..04 (BR-15): Admin chỉ duyệt trạng thái, BQT mới được trả lời phan_hoi."""
+    def test_06_proposals_admin_vs_bql_separation(self):
+        """TC-PRO-01..04 (BR-15): Admin chỉ duyệt trạng thái, BQL mới được trả lời phan_hoi."""
         cd_token = self.login("cudan_a1205", "123456")
         admin_token = self.login("admin", "admin123")
-        bqt_token = self.login("bqt_truongban", "bqt123")
+        bql_token = self.login("bql_truongban", "bql123")
         kt_token = self.login("ketoan_minh", "ketoan123")
 
         st_create, res_create = self.request("POST", "/api/proposals", {
@@ -349,12 +350,12 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
         }, token=kt_token)
         self.assertEqual(st_kt, 403)
 
-        # Admin cố gửi phan_hoi -> bị chặn 403 ERR_BQT_REPLY_ONLY
+        # Admin cố gửi phan_hoi -> bị chặn 403 ERR_BQL_REPLY_ONLY
         st_admin_reply, res_admin_reply = self.request("POST", "/api/proposals/review", {
-            "ma_yc": yc_id, "trang_thai": "DA_DUYET", "phan_hoi": "Admin trả lời thay BQT"
+            "ma_yc": yc_id, "trang_thai": "DA_DUYET", "phan_hoi": "Admin trả lời thay BQL"
         }, token=admin_token)
         self.assertEqual(st_admin_reply, 403)
-        self.assertEqual(res_admin_reply.get("error_code"), "ERR_BQT_REPLY_ONLY")
+        self.assertEqual(res_admin_reply.get("error_code"), "ERR_BQL_REPLY_ONLY")
 
         # Admin chỉ duyệt trạng thái -> 200
         st_admin_ok, _ = self.request("POST", "/api/proposals/review", {
@@ -362,14 +363,14 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
         }, token=admin_token)
         self.assertEqual(st_admin_ok, 200)
 
-        # BQT trả lời chính thức -> 200
-        st_bqt_ok, res_bqt_ok = self.request("POST", "/api/proposals/review", {
-            "ma_yc": yc_id, "trang_thai": "DA_XU_LY", "phan_hoi": "BQT đã thay bóng đèn mới"
-        }, token=bqt_token)
-        self.assertEqual(st_bqt_ok, 200)
-        self.assertEqual(res_bqt_ok["data"]["phan_hoi"], "BQT đã thay bóng đèn mới")
+        # BQL trả lời chính thức -> 200
+        st_bql_ok, res_bql_ok = self.request("POST", "/api/proposals/review", {
+            "ma_yc": yc_id, "trang_thai": "DA_XU_LY", "phan_hoi": "BQL đã thay bóng đèn mới"
+        }, token=bql_token)
+        self.assertEqual(st_bql_ok, 200)
+        self.assertEqual(res_bql_ok["data"]["phan_hoi"], "BQL đã thay bóng đèn mới")
 
-        # Admin cố ghi đè phan_hoi bằng chuỗi rỗng -> vẫn bị chặn 403 ERR_BQT_REPLY_ONLY
+        # Admin cố ghi đè phan_hoi bằng chuỗi rỗng -> vẫn bị chặn 403 ERR_BQL_REPLY_ONLY
         st_admin_clear, _ = self.request("POST", "/api/proposals/review", {
             "ma_yc": yc_id, "trang_thai": "DA_XU_LY", "phan_hoi": ""
         }, token=admin_token)
@@ -378,7 +379,7 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
     def test_07_backup_and_two_phase_atomic_restore(self):
         """TC-BAK-01..04 (BR-13, NFR-REL-01): Backup 10 bảng, Restore 2 pha và Rollback khi JSON lỗi."""
         admin_token = self.login("admin", "admin123")
-        bqt_token = self.login("bqt_truongban", "bqt123")
+        bql_token = self.login("bql_truongban", "bql123")
 
         # 1. Sao lưu đầy đủ 10 bảng
         st_bk, res_bk = self.request("GET", "/api/backup", token=admin_token)
@@ -402,24 +403,24 @@ class TestBMFMAdminAndBQT(unittest.TestCase):
         self.assertEqual(res_bad_fk.get("error_code"), "ERR_RESTORE_ROLLBACK")
 
         # Dữ liệu hiện tại vẫn nguyên vẹn
-        _, apts_check = self.request("GET", "/api/apartments", token=bqt_token)
+        _, apts_check = self.request("GET", "/api/apartments", token=bql_token)
         self.assertEqual(len(apts_check["data"]), orig_apt_count)
 
         # 4. Tạo thêm 1 căn hộ tạm, rồi Restore lại bản backup chuẩn -> phải quay về số căn hộ ban đầu
         st_extra, _ = self.request("POST", "/api/apartments", {
             "so_can_ho": "TEMP_DEL", "dien_tich": 50, "so_tang": 1
-        }, token=bqt_token)
+        }, token=bql_token)
         self.assertEqual(st_extra, 201)
 
         st_restore_ok, _ = self.request("POST", "/api/restore", res_bk, token=admin_token)
         self.assertEqual(st_restore_ok, 200)
 
         # Sau khi Restore thành công, phiên cũ phải bị thu hồi -> cần login lại
-        st_old_bqt, _ = self.request("GET", "/api/apartments", token=bqt_token)
-        self.assertEqual(st_old_bqt, 403)
+        st_old_bql, _ = self.request("GET", "/api/apartments", token=bql_token)
+        self.assertEqual(st_old_bql, 403)
 
-        bqt_token_new = self.login("bqt_truongban", "bqt123")
-        _, apts_restored = self.request("GET", "/api/apartments", token=bqt_token_new)
+        bql_token_new = self.login("bql_truongban", "bql123")
+        _, apts_restored = self.request("GET", "/api/apartments", token=bql_token_new)
         self.assertEqual(len(apts_restored["data"]), orig_apt_count)
 
 

@@ -16,7 +16,7 @@ def linked_apartment(conn, user_id):
         WHERE n.ma_tk = ? AND n.vai_tro = 'CU_DAN' AND n.trang_thai = 'HOAT_DONG'
     """, (user_id,)).fetchone()
     if not apartment:
-        raise APIError(403, "Tài khoản chưa liên kết căn hộ. Vui lòng liên hệ Ban quản trị.", "APARTMENT_NOT_LINKED")
+        raise APIError(403, "Tài khoản chưa liên kết căn hộ. Vui lòng liên hệ Ban quản lý.", "APARTMENT_NOT_LINKED")
     return apartment
 
 
@@ -70,7 +70,7 @@ def validate_member(body):
     if data["gioi_tinh"] not in ("NAM", "NU", "KHAC"):
         raise APIError(400, "Vui lòng chọn giới tính hợp lệ.", "INVALID_GENDER")
     if data["quan_he_chu_ho"] not in MEMBER_RELATIONS:
-        raise APIError(400, "Quan hệ không hợp lệ. Thay đổi chủ hộ cần liên hệ Ban quản trị.", "INVALID_RELATION")
+        raise APIError(400, "Quan hệ không hợp lệ. Thay đổi chủ hộ cần liên hệ Ban quản lý.", "INVALID_RELATION")
     if data["so_cccd"] and not re.fullmatch(r"[0-9]{12}", data["so_cccd"]):
         raise APIError(400, "CCCD cần có đúng 12 chữ số hoặc để trống.", "INVALID_CCCD")
     if data["so_dien_thoai"] and not re.fullmatch(r"0[0-9]{9,10}", data["so_dien_thoai"]):

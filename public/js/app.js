@@ -573,7 +573,7 @@ async function loadApartmentsForRegister() {
     const select = document.getElementById('reg-apartment');
     if (!select) return;
     try {
-        const res = await API.apartments.getAll();
+        const res = await API.apartments.getPublic();
         if (res.success && res.data) {
             select.innerHTML = '<option value="">-- Vui lòng chọn căn hộ cư trú --</option>' +
                 res.data.map(a => `<option value="${a.so_can_ho}">Căn ${a.so_can_ho} (Tầng ${a.so_tang} • ${a.dien_tich} m² • ${a.trang_thai === 'DANG_O' ? 'Đang ở' : 'Trống/Thuê'})</option>`).join('');

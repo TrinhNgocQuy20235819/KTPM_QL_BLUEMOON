@@ -342,14 +342,14 @@ function renderRows(section, rows) {
 }
 
 function renderMembers(members) {
-  if (!members.length) { tableMessage('members', 'Chưa có thành viên được BQT ghi nhận. Khai báo mới được theo dõi tại Yêu cầu & kiến nghị.'); return; }
+  if (!members.length) { tableMessage('members', 'Chưa có thành viên được BQL ghi nhận. Khai báo mới được theo dõi tại Yêu cầu & kiến nghị.'); return; }
   renderRows('members', members.map((member, index) => [index + 1, member.ho_ten, formatDate(member.ngay_sinh),
     { NAM: 'Nam', NU: 'Nữ', KHAC: 'Khác' }[member.gioi_tinh] || 'Chưa cập nhật',
     member.quan_he_chu_ho, member.so_cccd || 'Chưa cập nhật', member.so_dien_thoai || 'Chưa cập nhật']));
 }
 
 function renderVehicles(vehicles) {
-  if (!vehicles.length) { tableMessage('vehicles', 'Chưa có xe được BQT ghi nhận. Đăng ký mới được theo dõi tại Yêu cầu & kiến nghị.'); return; }
+  if (!vehicles.length) { tableMessage('vehicles', 'Chưa có xe được BQL ghi nhận. Đăng ký mới được theo dõi tại Yêu cầu & kiến nghị.'); return; }
   const labels = { XE_MAY: 'Xe máy', O_TO: 'Ô tô', XE_DAP_DIEN: 'Xe đạp điện' };
   renderRows('vehicles', vehicles.map((vehicle, index) => [index + 1, labels[vehicle.loai_xe],
     vehicle.bien_so, vehicle.ten_xe || 'Chưa cập nhật', formatDate(vehicle.ngay_dang_ky)]));
@@ -657,7 +657,7 @@ $('member-form').addEventListener('submit', async event => {
     if (!session || session.user.ma_tk !== userId) return;
     $('member-dialog').close();
     showResident(session);
-    message('members-success', `Đã gửi yêu cầu #${proposal.ma_yc}, chờ BQT xử lý. Theo dõi tại mục Yêu cầu & kiến nghị.`);
+    message('members-success', `Đã gửi yêu cầu #${proposal.ma_yc}, chờ BQL xử lý. Theo dõi tại mục Yêu cầu & kiến nghị.`);
   } catch (error) {
     if (error.status === 401) showLogin(error.message);
     else message('member-error', error.message);
@@ -708,7 +708,7 @@ $('vehicle-form').addEventListener('submit', async event => {
     if (!session || session.user.ma_tk !== userId) return;
     $('vehicle-dialog').close();
     showResident(session);
-    message('vehicles-success', `Đã gửi yêu cầu #${proposal.ma_yc}, chờ BQT xử lý. Theo dõi tại mục Yêu cầu & kiến nghị.`);
+    message('vehicles-success', `Đã gửi yêu cầu #${proposal.ma_yc}, chờ BQL xử lý. Theo dõi tại mục Yêu cầu & kiến nghị.`);
   } catch (error) {
     if (error.status === 401) showLogin(error.message);
     else message('vehicle-error', error.message);

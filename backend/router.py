@@ -53,6 +53,8 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/auth/me":
             return auth_handler.handle_me(self)
+        elif path == "/api/apartments/public":
+            return bql_handler.get_apartments_public(self)
         elif path == "/api/apartments":
             return bql_handler.get_apartments(self)
         elif path == "/api/residents":

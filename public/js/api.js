@@ -81,6 +81,7 @@ const API = {
 
     // UC02: Quản lý Hộ khẩu / Căn hộ (Chỉ BAN_QUAN_LY thêm/sửa/xóa)
     apartments: {
+        getPublic: () => apiRequest('/api/apartments/public'),
         getAll: () => apiRequest('/api/apartments'),
         create: (data) => apiRequest('/api/apartments', {
             method: 'POST',

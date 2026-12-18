@@ -526,21 +526,21 @@ class TestRBAC(KeToanTestBase):
         self.assertEqual(self.ct_row(ma_ct)['so_tien_da_nop'], 0)
 
     def test_role_matrix_follows_srs(self):
-        """BQT: được lập đợt thu (UC07) và xem thống kê (UC10) nhưng không được thu tiền, nhập điện nước, tra cứu công nợ"""
-        status, _ = call(ketoan_handler.get_statistics, role='BAN_QUAN_TRI')
+        """BQL: được lập đợt thu (UC07) và xem thống kê (UC10) nhưng không được thu tiền, nhập điện nước, tra cứu công nợ"""
+        status, _ = call(ketoan_handler.get_statistics, role='BAN_QUAN_LY')
         self.assertEqual(status, 200)
-        status, _ = call(ketoan_handler.create_period, {"ten_dot": "BQT lập", "thang_nam": "2027-03"},
-                         role='BAN_QUAN_TRI')
+        status, _ = call(ketoan_handler.create_period, {"ten_dot": "BQL lập", "thang_nam": "2027-03"},
+                         role='BAN_QUAN_LY')
         self.assertEqual(status, 201)
         status, _ = call(ketoan_handler.collect_fee, {"ma_ct": 1, "so_tien": 1000, "nguoi_nop": "x"},
-                         role='BAN_QUAN_TRI')
+                         role='BAN_QUAN_LY')
         self.assertEqual(status, 403)
         status, _ = call(ketoan_handler.update_utility_bills,
-                         {"ma_dot": 1, "ma_ho": 1, "ma_kt": UTILITY_KT, "so_tien": 1}, role='BAN_QUAN_TRI')
+                         {"ma_dot": 1, "ma_ho": 1, "ma_kt": UTILITY_KT, "so_tien": 1}, role='BAN_QUAN_LY')
         self.assertEqual(status, 403)
-        status, _ = call(ketoan_handler.get_household_debt, {"so_can_ho": ["A0201"]}, role="BAN_QUAN_TRI")
+        status, _ = call(ketoan_handler.get_household_debt, {"so_can_ho": ["A0201"]}, role="BAN_QUAN_LY")
         self.assertEqual(status, 403)
-        status, _ = call(ketoan_handler.get_receipts, role="BAN_QUAN_TRI")
+        status, _ = call(ketoan_handler.get_receipts, role="BAN_QUAN_LY")
         self.assertEqual(status, 403)
 
 

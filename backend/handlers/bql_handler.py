@@ -46,6 +46,18 @@ def _require_bql_write(handler, body, action_desc: str) -> bool:
 # ====================================================================
 # UC02: QUẢN LÝ HỘ KHẨU / CĂN HỘ
 # ====================================================================
+def get_apartments_public(handler):
+    """GET /api/apartments/public - Danh sách mã căn hộ công khai phục vụ dropdown đăng ký Chủ hộ (không lộ CCCD/SĐT)."""
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT ma_ho, so_can_ho, dien_tich, so_tang, trang_thai
+        FROM HO_KHAU
+        ORDER BY so_can_ho ASC
+    """).fetchall()
+    conn.close()
+    send_json(handler, {"success": True, "data": rows_to_list(rows)})
+
+
 def get_apartments(handler):
     """GET /api/apartments - Lấy danh sách căn hộ kèm chủ hộ, số nhân khẩu, số xe."""
     role = get_caller_role(handler)
