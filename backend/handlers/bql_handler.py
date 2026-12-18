@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """
 ====================================================================
-FILE: bqt_handler.py
-MÔ TẢ: Xử lý các API thuộc phân hệ Ban Quản Trị Chung Cư (BAN_QUAN_TRI):
-       - UC02: Quản lý Căn hộ / Hộ khẩu (Chỉ BAN_QUAN_TRI thêm/sửa/xóa;
+FILE: bql_handler.py
+MÔ TẢ: Xử lý các API thuộc phân hệ Ban Quản Lý Chung Cư (BAN_QUAN_LY):
+       - UC02: Quản lý Căn hộ / Hộ khẩu (Chỉ BAN_QUAN_LY thêm/sửa/xóa;
                Chặn xóa căn hộ đã có lịch sử công nợ/phiếu thu với HTTP 409)
-       - UC03: Quản lý Nhân khẩu cư dân & Đồng bộ Chủ hộ (Chỉ BAN_QUAN_TRI ghi)
-       - UC04: Quản lý Tạm trú / Tạm vắng (Chỉ BAN_QUAN_TRI ghi, den_ngay >= tu_ngay)
-       - UC05: Quản lý Phương tiện gửi xe (Chỉ BAN_QUAN_TRI ghi, bien_so UNIQUE)
-       - UC06: Cấu hình Danh mục khoản thu & Đơn giá số nguyên VNĐ (Chỉ BAN_QUAN_TRI ghi)
-       - UC14: Duyệt và Trả lời Kiến nghị cư dân (ADMIN và BAN_QUAN_TRI được duyệt
-               trạng thái; CHỈ BAN_QUAN_TRI được ghi/cập nhật nội dung trả lời phan_hoi).
+       - UC03: Quản lý Nhân khẩu cư dân & Đồng bộ Chủ hộ (Chỉ BAN_QUAN_LY ghi)
+       - UC04: Quản lý Tạm trú / Tạm vắng (Chỉ BAN_QUAN_LY ghi, den_ngay >= tu_ngay)
+       - UC05: Quản lý Phương tiện gửi xe (Chỉ BAN_QUAN_LY ghi, bien_so UNIQUE)
+       - UC06: Cấu hình Danh mục khoản thu & Đơn giá số nguyên VNĐ (Chỉ BAN_QUAN_LY ghi)
+       - UC14: Duyệt và Trả lời Kiến nghị cư dân (ADMIN và BAN_QUAN_LY được duyệt
+               trạng thái; CHỈ BAN_QUAN_LY được ghi/cập nhật nội dung trả lời phan_hoi).
 ====================================================================
 """
 
@@ -27,17 +27,17 @@ from backend.helpers import (
 )
 
 
-def _require_bqt_write(handler, body, action_desc: str) -> bool:
+def _require_bql_write(handler, body, action_desc: str) -> bool:
     """
-    Kiểm tra quyền ghi độc quyền của BAN_QUAN_TRI cho các nghiệp vụ UC02..UC06 (BR-03..BR-07).
-    Trả về True nếu hợp lệ (BAN_QUAN_TRI), ngược lại gửi phản hồi HTTP 403 và trả về False.
+    Kiểm tra quyền ghi độc quyền của BAN_QUAN_LY cho các nghiệp vụ UC02..UC06 (BR-03..BR-07).
+    Trả về True nếu hợp lệ (BAN_QUAN_LY), ngược lại gửi phản hồi HTTP 403 và trả về False.
     """
     role = get_caller_role(handler, body)
-    if role != "BAN_QUAN_TRI":
+    if role != "BAN_QUAN_LY":
         send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": f"Từ chối truy cập (403): Chỉ Ban Quản Trị (BAN_QUAN_TRI) mới có thẩm quyền {action_desc}!"
+            "message": f"Từ chối truy cập (403): Chỉ Ban Quản Lý (BAN_QUAN_LY) mới có thẩm quyền {action_desc}!"
         }, 403)
         return False
     return True
@@ -67,8 +67,8 @@ def get_apartments(handler):
 
 
 def create_apartment(handler, body):
-    """POST /api/apartments - Ban Quản Trị thêm mới căn hộ (UC02, BR-03)."""
-    if not _require_bqt_write(handler, body, "thêm mới căn hộ"):
+    """POST /api/apartments - Ban Quản Lý thêm mới căn hộ (UC02, BR-03)."""
+    if not _require_bql_write(handler, body, "thêm mới căn hộ"):
         return
 
     if not isinstance(body, dict):
@@ -120,8 +120,8 @@ def create_apartment(handler, body):
 
 
 def update_apartment(handler, ma_ho, body):
-    """PUT /api/apartments/{id} - Ban Quản Trị cập nhật thông tin căn hộ (UC02)."""
-    if not _require_bqt_write(handler, body, "cập nhật thông tin căn hộ"):
+    """PUT /api/apartments/{id} - Ban Quản Lý cập nhật thông tin căn hộ (UC02)."""
+    if not _require_bql_write(handler, body, "cập nhật thông tin căn hộ"):
         return
 
     if not isinstance(body, dict):
@@ -181,11 +181,11 @@ def update_apartment(handler, ma_ho, body):
 def delete_apartment(handler, ma_ho):
     """
     DELETE /api/apartments/{id}
-    Xóa căn hộ (Chỉ BAN_QUAN_TRI).
+    Xóa căn hộ (Chỉ BAN_QUAN_LY).
     Bảo vệ toàn vẹn lịch sử tài chính (BR-03): Chặn xóa với HTTP 409 Conflict nếu căn hộ
     đã phát sinh bản ghi công nợ (CHI_TIET_THU) hoặc biên lai (PHIEU_THU).
     """
-    if not _require_bqt_write(handler, None, "xóa căn hộ"):
+    if not _require_bql_write(handler, None, "xóa căn hộ"):
         return
 
     conn = get_db()
@@ -226,12 +226,12 @@ def delete_apartment(handler, ma_ho):
 # UC03: QUẢN LÝ NHÂN KHẨU / CƯ DÂN
 # ====================================================================
 def get_residents(handler, query_params):
-    """GET /api/residents - Lấy danh sách nhân khẩu (BQT, Admin, Kế toán)."""
+    """GET /api/residents - Lấy danh sách nhân khẩu (BQL, Kế toán)."""
     role = get_caller_role(handler)
-    if role == "CU_DAN":
+    if role not in ("BAN_QUAN_LY", "KE_TOAN"):
         return send_json(handler, {
             "success": False,
-            "message": "Từ chối truy cập (403): Cư dân không được phép tra cứu danh sách nhân khẩu toàn chung cư!"
+            "message": "Từ chối truy cập (403): Chỉ Ban Quản Lý hoặc Kế toán mới được phép tra cứu danh sách nhân khẩu!"
         }, 403)
 
     ma_ho = query_params.get("ma_ho", [None])[0]
@@ -253,8 +253,8 @@ def get_residents(handler, query_params):
 
 
 def create_resident(handler, body):
-    """POST /api/residents - Ban Quản Trị thêm mới hồ sơ nhân khẩu (UC03, BR-04)."""
-    if not _require_bqt_write(handler, body, "thêm mới nhân khẩu cư dân"):
+    """POST /api/residents - Ban Quản Lý thêm mới hồ sơ nhân khẩu (UC03, BR-04)."""
+    if not _require_bql_write(handler, body, "thêm mới nhân khẩu cư dân"):
         return
 
     if not isinstance(body, dict):
@@ -309,8 +309,8 @@ def create_resident(handler, body):
 
 
 def update_resident(handler, ma_nk, body):
-    """PUT /api/residents/{id} - Ban Quản Trị cập nhật thông tin nhân khẩu & đồng bộ chủ hộ (UC03)."""
-    if not _require_bqt_write(handler, body, "cập nhật thông tin nhân khẩu"):
+    """PUT /api/residents/{id} - Ban Quản Lý cập nhật thông tin nhân khẩu & đồng bộ chủ hộ (UC03)."""
+    if not _require_bql_write(handler, body, "cập nhật thông tin nhân khẩu"):
         return
 
     if not isinstance(body, dict):
@@ -360,8 +360,8 @@ def update_resident(handler, ma_nk, body):
 
 
 def delete_resident(handler, ma_nk):
-    """DELETE /api/residents/{id} - Ban Quản Trị xóa nhân khẩu & đồng bộ chủ hộ."""
-    if not _require_bqt_write(handler, None, "xóa nhân khẩu cư dân"):
+    """DELETE /api/residents/{id} - Ban Quản Lý xóa nhân khẩu & đồng bộ chủ hộ."""
+    if not _require_bql_write(handler, None, "xóa nhân khẩu cư dân"):
         return
 
     conn = get_db()
@@ -383,10 +383,10 @@ def delete_resident(handler, ma_nk):
 def get_temporary(handler):
     """GET /api/temporary-residence - Lấy danh sách hồ sơ tạm trú, tạm vắng."""
     role = get_caller_role(handler)
-    if role == "CU_DAN":
+    if role not in ("BAN_QUAN_LY", "KE_TOAN"):
         return send_json(handler, {
             "success": False,
-            "message": "Từ chối truy cập (403): Cư dân không có quyền truy cập sổ tạm trú/tạm vắng toàn tòa nhà!"
+            "message": "Từ chối truy cập (403): Chỉ Ban Quản Lý hoặc Kế toán mới có quyền truy cập sổ tạm trú/tạm vắng!"
         }, 403)
 
     conn = get_db()
@@ -402,8 +402,8 @@ def get_temporary(handler):
 
 
 def create_temporary(handler, body):
-    """POST /api/temporary-residence - Ban Quản Trị khai báo tạm trú/tạm vắng (UC04, BR-05)."""
-    if not _require_bqt_write(handler, body, "khai báo tạm trú / tạm vắng"):
+    """POST /api/temporary-residence - Ban Quản Lý khai báo tạm trú/tạm vắng (UC04, BR-05)."""
+    if not _require_bql_write(handler, body, "khai báo tạm trú / tạm vắng"):
         return
 
     if not isinstance(body, dict):
@@ -452,8 +452,8 @@ def create_temporary(handler, body):
 
 
 def update_temporary(handler, ma_ttv, body):
-    """PUT /api/temporary-residence/{id} - Ban Quản Trị cập nhật bản ghi tạm trú/tạm vắng (UC04)."""
-    if not _require_bqt_write(handler, body, "cập nhật hồ sơ tạm trú / tạm vắng"):
+    """PUT /api/temporary-residence/{id} - Ban Quản Lý cập nhật bản ghi tạm trú/tạm vắng (UC04)."""
+    if not _require_bql_write(handler, body, "cập nhật hồ sơ tạm trú / tạm vắng"):
         return
 
     if not isinstance(body, dict):
@@ -493,8 +493,8 @@ def update_temporary(handler, ma_ttv, body):
 
 
 def delete_temporary(handler, ma_ttv):
-    """DELETE /api/temporary-residence/{id} - Ban Quản Trị xóa bản ghi tạm trú/tạm vắng."""
-    if not _require_bqt_write(handler, None, "xóa hồ sơ tạm trú / tạm vắng"):
+    """DELETE /api/temporary-residence/{id} - Ban Quản Lý xóa bản ghi tạm trú/tạm vắng."""
+    if not _require_bql_write(handler, None, "xóa hồ sơ tạm trú / tạm vắng"):
         return
 
     conn = get_db()
@@ -515,10 +515,10 @@ def delete_temporary(handler, ma_ttv):
 def get_vehicles(handler):
     """GET /api/vehicles - Lấy danh sách phương tiện gửi xe."""
     role = get_caller_role(handler)
-    if role == "CU_DAN":
+    if role not in ("BAN_QUAN_LY", "KE_TOAN"):
         return send_json(handler, {
             "success": False,
-            "message": "Từ chối truy cập (403): Cư dân chỉ được xem phương tiện của căn hộ mình trên Cổng Cư Dân!"
+            "message": "Từ chối truy cập (403): Chỉ Ban Quản Lý hoặc Kế toán mới được xem danh sách phương tiện toàn tòa nhà!"
         }, 403)
 
     conn = get_db()
@@ -534,8 +534,8 @@ def get_vehicles(handler):
 
 
 def create_vehicle(handler, body):
-    """POST /api/vehicles - Ban Quản Trị đăng ký phương tiện gửi xe (UC05, BR-06)."""
-    if not _require_bqt_write(handler, body, "đăng ký phương tiện gửi xe"):
+    """POST /api/vehicles - Ban Quản Lý đăng ký phương tiện gửi xe (UC05, BR-06)."""
+    if not _require_bql_write(handler, body, "đăng ký phương tiện gửi xe"):
         return
 
     if not isinstance(body, dict):
@@ -583,8 +583,8 @@ def create_vehicle(handler, body):
 
 
 def update_vehicle(handler, ma_pt, body):
-    """PUT /api/vehicles/{id} - Ban Quản Trị cập nhật thông tin phương tiện (UC05)."""
-    if not _require_bqt_write(handler, body, "cập nhật phương tiện gửi xe"):
+    """PUT /api/vehicles/{id} - Ban Quản Lý cập nhật thông tin phương tiện (UC05)."""
+    if not _require_bql_write(handler, body, "cập nhật phương tiện gửi xe"):
         return
 
     if not isinstance(body, dict):
@@ -629,8 +629,8 @@ def update_vehicle(handler, ma_pt, body):
 
 
 def delete_vehicle(handler, ma_pt):
-    """DELETE /api/vehicles/{id} - Ban Quản Trị hủy đăng ký gửi xe."""
-    if not _require_bqt_write(handler, None, "xóa phương tiện gửi xe"):
+    """DELETE /api/vehicles/{id} - Ban Quản Lý hủy đăng ký gửi xe."""
+    if not _require_bql_write(handler, None, "xóa phương tiện gửi xe"):
         return
 
     conn = get_db()
@@ -657,8 +657,8 @@ def get_fees(handler):
 
 
 def create_fee(handler, body):
-    """POST /api/fees - Ban Quản Trị thêm mới danh mục khoản thu (UC06, BR-07)."""
-    if not _require_bqt_write(handler, body, "thêm mới danh mục khoản thu"):
+    """POST /api/fees - Ban Quản Lý thêm mới danh mục khoản thu (UC06, BR-07)."""
+    if not _require_bql_write(handler, body, "thêm mới danh mục khoản thu"):
         return
 
     if not isinstance(body, dict):
@@ -705,11 +705,11 @@ def create_fee(handler, body):
 def update_fee(handler, ma_kt, body):
     """
     PUT /api/fees/{id}
-    Ban Quản Trị cập nhật đơn giá / thông tin khoản thu (UC06, BR-07).
+    Ban Quản Lý cập nhật đơn giá / thông tin khoản thu (UC06, BR-07).
     Lưu ý: Chỉ cập nhật bảng KHOAN_THU cho các đợt thu lập mới về sau, tuyệt đối không
     làm thay đổi so_tien_phai_nop đã lưu Snapshot trong CHI_TIET_THU của các kỳ cũ.
     """
-    if not _require_bqt_write(handler, body, "cập nhật cấu hình khoản thu"):
+    if not _require_bql_write(handler, body, "cập nhật cấu hình khoản thu"):
         return
 
     if not isinstance(body, dict):
@@ -752,8 +752,8 @@ def update_fee(handler, ma_kt, body):
 
 
 def delete_fee(handler, ma_kt):
-    """DELETE /api/fees/{id} - Ban Quản Trị xóa khoản thu (chặn HTTP 409 nếu đã phát sinh công nợ)."""
-    if not _require_bqt_write(handler, None, "xóa danh mục khoản thu"):
+    """DELETE /api/fees/{id} - Ban Quản Lý xóa khoản thu (chặn HTTP 409 nếu đã phát sinh công nợ)."""
+    if not _require_bql_write(handler, None, "xóa danh mục khoản thu"):
         return
 
     conn = get_db()
@@ -781,10 +781,10 @@ def delete_fee(handler, ma_kt):
 # UC14: QUẢN LÝ YÊU CẦU / ĐỀ XUẤT KIẾN NGHỊ CỦA CƯ DÂN
 # ====================================================================
 def get_proposals(handler, query_params):
-    """GET /api/proposals - Lấy danh sách kiến nghị của cư dân (BQT, Admin, Cư dân)."""
+    """GET /api/proposals - Lấy danh sách kiến nghị của cư dân (BQL, Admin, Cư dân)."""
     user = get_current_user(handler)
     role = get_caller_role(handler)
-    if role not in ("BAN_QUAN_TRI", "ADMIN", "CU_DAN"):
+    if role not in ("BAN_QUAN_LY", "ADMIN", "CU_DAN"):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
@@ -798,7 +798,7 @@ def get_proposals(handler, query_params):
     conn = get_db()
     if ma_ho:
         rows = conn.execute("""
-            SELECT yc.*, yc.ma_yc as ma_kn, yc.phan_hoi as phan_hoi_bqt, yc.ngay_xu_ly as ngay_duyet,
+            SELECT yc.*, yc.ma_yc as ma_kn, yc.phan_hoi as phan_hoi_bql, yc.ngay_xu_ly as ngay_duyet,
                    hk.so_can_ho, hk.so_tang
             FROM YEU_CAU_KIEN_NGHI yc
             JOIN HO_KHAU hk ON yc.ma_ho = hk.ma_ho
@@ -807,7 +807,7 @@ def get_proposals(handler, query_params):
         """, (ma_ho,)).fetchall()
     else:
         rows = conn.execute("""
-            SELECT yc.*, yc.ma_yc as ma_kn, yc.phan_hoi as phan_hoi_bqt, yc.ngay_xu_ly as ngay_duyet,
+            SELECT yc.*, yc.ma_yc as ma_kn, yc.phan_hoi as phan_hoi_bql, yc.ngay_xu_ly as ngay_duyet,
                    hk.so_can_ho, hk.so_tang
             FROM YEU_CAU_KIEN_NGHI yc
             JOIN HO_KHAU hk ON yc.ma_ho = hk.ma_ho
@@ -820,14 +820,14 @@ def get_proposals(handler, query_params):
 
 
 def create_proposal(handler, body):
-    """POST /api/proposals - Cư dân gửi đề xuất / kiến nghị lên Ban Quản Trị (UC14)."""
+    """POST /api/proposals - Cư dân gửi đề xuất / kiến nghị lên Ban Quản Lý (UC14)."""
     user = get_current_user(handler, body)
     role = get_caller_role(handler, body)
-    if role not in ("CU_DAN", "BAN_QUAN_TRI", "ADMIN"):
+    if role != "CU_DAN":
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Tài khoản không có quyền gửi đề xuất kiến nghị!"
+            "message": "Từ chối truy cập (403): Chỉ tài khoản Cư dân (CU_DAN) mới có quyền gửi đề xuất kiến nghị!"
         }, 403)
 
     if not isinstance(body, dict):
@@ -855,7 +855,7 @@ def create_proposal(handler, body):
     conn.close()
     send_json(handler, {
         "success": True,
-        "message": "Đã gửi đề xuất / kiến nghị tới Ban Quản Trị thành công!",
+        "message": "Đã gửi đề xuất / kiến nghị tới Ban Quản Lý thành công!",
         "data": {"ma_yc": ma_yc, "trang_thai": "CHO_DUYET"}
     }, 201)
 
@@ -863,18 +863,18 @@ def create_proposal(handler, body):
 def review_proposal(handler, body):
     """
     POST /api/proposals/review
-    Phân tách thẩm quyền giữa ADMIN và BAN_QUAN_TRI theo UC14 & BR-15:
-    - Cả ADMIN và BAN_QUAN_TRI đều có quyền duyệt trạng thái kiến nghị (trang_thai).
-    - CHỈ MÌNH BAN_QUAN_TRI có thẩm quyền ghi hoặc cập nhật nội dung trả lời kiến nghị (phan_hoi).
-      Nếu ADMIN hoặc vai trò khác cố tình gửi nội dung trả lời mới thuộc thẩm quyền BQT -> Chặn HTTP 403 Forbidden.
+    Phân tách thẩm quyền giữa ADMIN và BAN_QUAN_LY theo UC14 & BR-15:
+    - Cả ADMIN và BAN_QUAN_LY đều có quyền duyệt trạng thái kiến nghị (trang_thai).
+    - CHỈ MÌNH BAN_QUAN_LY có thẩm quyền ghi hoặc cập nhật nội dung trả lời kiến nghị (phan_hoi).
+      Nếu ADMIN hoặc vai trò khác cố tình gửi nội dung trả lời mới thuộc thẩm quyền BQL -> Chặn HTTP 403 Forbidden.
     """
     user = get_current_user(handler, body)
     role = get_caller_role(handler, body)
-    if role not in ("BAN_QUAN_TRI", "ADMIN"):
+    if role not in ("BAN_QUAN_LY", "ADMIN"):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Chỉ Ban Quản Trị hoặc Quản trị viên mới có quyền duyệt đề xuất kiến nghị!"
+            "message": "Từ chối truy cập (403): Chỉ Ban Quản Lý hoặc Quản lý viên mới có quyền duyệt đề xuất kiến nghị!"
         }, 403)
 
     if not isinstance(body, dict):
@@ -885,9 +885,9 @@ def review_proposal(handler, body):
     if trang_thai == "HOAN_THANH":
         trang_thai = "DA_XU_LY"
 
-    raw_phan_hoi = body.get("phan_hoi") if "phan_hoi" in body else body.get("phan_hoi_bqt")
+    raw_phan_hoi = body.get("phan_hoi") if "phan_hoi" in body else body.get("phan_hoi_bql")
     phan_hoi = str(raw_phan_hoi).strip() if raw_phan_hoi is not None else None
-    nguoi_duyet = str(body.get("nguoi_duyet") or (user.get("ho_ten") if user else ("Ban Quản Trị" if role == "BAN_QUAN_TRI" else "Admin"))).strip()
+    nguoi_duyet = str(body.get("nguoi_duyet") or (user.get("ho_ten") if user else ("Ban Quản Lý" if role == "BAN_QUAN_LY" else "Admin"))).strip()
 
     if not ma_yc:
         return send_json(handler, {"success": False, "message": "Thiếu mã yêu cầu cần duyệt!"}, 400)
@@ -903,16 +903,16 @@ def review_proposal(handler, body):
 
     existing_reply = (existing["phan_hoi"] or "").strip()
 
-    # Kiểm tra BR-15: Chỉ BAN_QUAN_TRI mới có quyền trả lời kiến nghị (ghi/thay đổi phan_hoi)
+    # Kiểm tra BR-15: Chỉ BAN_QUAN_LY mới có quyền trả lời kiến nghị (ghi/thay đổi phan_hoi)
     if role == "ADMIN" and phan_hoi and phan_hoi != existing_reply:
         conn.close()
         return send_json(handler, {
             "success": False,
-            "error_code": "ERR_BQT_REPLY_ONLY",
-            "message": "Từ chối truy cập (403): Quản trị viên (ADMIN) có quyền duyệt trạng thái kiến nghị, nhưng chỉ Ban Quản Trị (BAN_QUAN_TRI) mới có thẩm quyền trả lời kiến nghị của cư dân (BR-15)!"
+            "error_code": "ERR_BQL_REPLY_ONLY",
+            "message": "Từ chối truy cập (403): Quản lý viên (ADMIN) có quyền duyệt trạng thái kiến nghị, nhưng chỉ Ban Quản Lý (BAN_QUAN_LY) mới có thẩm quyền trả lời kiến nghị của cư dân (BR-15)!"
         }, 403)
 
-    final_reply = phan_hoi if (role == "BAN_QUAN_TRI" and phan_hoi is not None) else existing["phan_hoi"]
+    final_reply = phan_hoi if (role == "BAN_QUAN_LY" and phan_hoi is not None) else existing["phan_hoi"]
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     conn.execute("""

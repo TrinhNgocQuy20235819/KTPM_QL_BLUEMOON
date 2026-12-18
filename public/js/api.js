@@ -77,7 +77,7 @@ const API = {
         })
     },
 
-    // UC02: Quản lý Hộ khẩu / Căn hộ (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
+    // UC02: Quản lý Hộ khẩu / Căn hộ (Chỉ BAN_QUAN_LY thêm/sửa/xóa)
     apartments: {
         getAll: () => apiRequest('/api/apartments'),
         create: (data) => apiRequest('/api/apartments', {
@@ -93,7 +93,7 @@ const API = {
         })
     },
 
-    // UC03: Quản lý Nhân khẩu / Cư dân (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
+    // UC03: Quản lý Nhân khẩu / Cư dân (Chỉ BAN_QUAN_LY thêm/sửa/xóa)
     residents: {
         getAll: (maHo = '') => apiRequest(`/api/residents${maHo ? `?ma_ho=${maHo}` : ''}`),
         create: (data) => apiRequest('/api/residents', {
@@ -109,7 +109,7 @@ const API = {
         })
     },
 
-    // UC04: Quản lý Tạm trú / Tạm vắng (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
+    // UC04: Quản lý Tạm trú / Tạm vắng (Chỉ BAN_QUAN_LY thêm/sửa/xóa)
     temporary: {
         getAll: () => apiRequest('/api/temporary-residence'),
         create: (data) => apiRequest('/api/temporary-residence', {
@@ -125,7 +125,7 @@ const API = {
         })
     },
 
-    // UC05: Quản lý Phương tiện gửi xe (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
+    // UC05: Quản lý Phương tiện gửi xe (Chỉ BAN_QUAN_LY thêm/sửa/xóa)
     vehicles: {
         getAll: () => apiRequest('/api/vehicles'),
         create: (data) => apiRequest('/api/vehicles', {
@@ -141,7 +141,7 @@ const API = {
         })
     },
 
-    // UC06: Quản lý Danh mục Khoản thu & Đơn giá động (Chỉ BAN_QUAN_TRI thêm/sửa/xóa)
+    // UC06: Quản lý Danh mục Khoản thu & Đơn giá động (Chỉ BAN_QUAN_LY thêm/sửa/xóa)
     fees: {
         getAll: () => apiRequest('/api/fees'),
         create: (data) => apiRequest('/api/fees', {
@@ -235,7 +235,7 @@ const API = {
         })
     },
 
-    // UC14: Yêu cầu & Đề xuất kiến nghị của Cư dân gửi Ban Quản Trị
+    // UC14: Yêu cầu & Đề xuất kiến nghị của Cư dân gửi Ban Quản Lý
     proposals: {
         getAll: (maHo = null) => apiRequest(`/api/proposals${maHo ? `?ma_ho=${maHo}` : ''}`),
         create: (data) => apiRequest('/api/proposals', {

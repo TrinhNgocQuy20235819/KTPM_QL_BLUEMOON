@@ -46,6 +46,10 @@ def read_json_body(handler):
         return None
 
 
+# Alias tương thích với server.py
+get_post_data = read_json_body
+
+
 def send_json(handler, data, status=200):
     """Gửi phản hồi định dạng JSON về cho trình duyệt (kèm cấu hình CORS)."""
     response_bytes = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -148,7 +152,7 @@ def get_current_user(handler, body=None):
         role = body.get("caller_role")
     if role:
         role_upper = str(role).strip().upper()
-        if role_upper in ("ADMIN", "BAN_QUAN_TRI", "KE_TOAN", "CU_DAN"):
+        if role_upper in ("ADMIN", "BAN_QUAN_LY", "KE_TOAN", "CU_DAN"):
             conn = get_db()
             row = conn.execute(
                 "SELECT ma_tk, ten_dang_nhap, ho_ten, vai_tro, ma_ho, so_dien_thoai, trang_thai "
@@ -173,7 +177,7 @@ def get_current_user(handler, body=None):
 def get_caller_role(handler, body=None) -> str:
     """
     Trả về vai trò đã xác thực của người gọi API:
-    'ADMIN', 'BAN_QUAN_TRI', 'KE_TOAN', 'CU_DAN', hoặc 'ANONYMOUS' / 'INVALID_TOKEN'.
+    'ADMIN', 'BAN_QUAN_LY', 'KE_TOAN', 'CU_DAN', hoặc 'ANONYMOUS' / 'INVALID_TOKEN'.
     """
     user = get_current_user(handler, body)
     if not user:

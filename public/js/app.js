@@ -52,26 +52,26 @@ syncUserProperties(state.currentUser);
 // ====================================================================
 const ROLE_PERMISSIONS = {
     ADMIN: {
-        name: 'Quản trị viên (Admin)',
+        name: 'Quản lý viên (Admin)',
         badgeClass: 'role-admin',
-        badgeText: '👑 VAI TRÒ: QUẢN TRỊ VIÊN HỆ THỐNG (ADMIN)',
-        description: '<strong>Phạm vi Quản trị viên (Admin):</strong> Quản lý tài khoản & Phân quyền cán bộ (UC11), Phê duyệt kích hoạt tài khoản Chủ hộ mới đăng ký (CHO_DUYET ➔ HOAT_DONG), Khóa/Mở khóa tài khoản, Sao lưu & Phục hồi CSDL 2 giai đoạn (UC12) và Duyệt trạng thái kiến nghị của cư dân (UC14). <em>(Lưu ý theo SRS: Quyền thêm/sửa/xóa Căn hộ, Nhân khẩu, Tạm trú/Tạm vắng, Phương tiện, Đơn giá và Trả lời kiến nghị thuộc thẩm quyền độc quyền của Ban Quản Trị).</em>',
-        allowedTabs: ['tab-dashboard', 'tab-apartments', 'tab-residents', 'tab-temporary', 'tab-vehicles', 'tab-fees', 'tab-periods', 'tab-utilities', 'tab-collection', 'tab-reports', 'tab-proposals', 'tab-users', 'tab-system', 'tab-resident-portal'],
-        defaultTab: 'tab-dashboard'
+        badgeText: '👑 VAI TRÒ: QUẢN LÝ VIÊN HỆ THỐNG (ADMIN)',
+        description: '<strong>Phạm vi Quản lý viên (Admin):</strong> Chỉ thực hiện các chức năng thuộc phân hệ <strong>Tương tác cư dân</strong> (Duyệt trạng thái đề xuất & kiến nghị) và <strong>Quản lý hệ thống</strong> (Quản lý tài khoản cán bộ, Phê duyệt kích hoạt tài khoản Chủ hộ, Khóa/Mở khóa tài khoản, Sao lưu & Phục hồi CSDL).',
+        allowedTabs: ['tab-proposals', 'tab-users', 'tab-system'],
+        defaultTab: 'tab-users'
     },
-    BAN_QUAN_TRI: {
-        name: 'Ban Quản Trị (BQT)',
-        badgeClass: 'role-bqt',
-        badgeText: '🏢 VAI TRÒ: BAN QUẢN TRỊ (BQT)',
-        description: '<strong>Phạm vi Ban Quản Trị:</strong> Toàn quyền Thêm/Sửa/Xóa Căn hộ & Hộ khẩu (UC02), Nhân khẩu cư dân (UC03), Tạm trú / Tạm vắng (UC04), Phương tiện gửi xe (UC05), Cấu hình danh mục khoản thu & đơn giá (UC06), Phê duyệt tài khoản Chủ hộ mới đăng ký (UC11), Duyệt & Trả lời chính thức kiến nghị của cư dân (UC14) và Xem báo cáo tài chính (UC10).',
-        allowedTabs: ['tab-dashboard', 'tab-apartments', 'tab-residents', 'tab-temporary', 'tab-vehicles', 'tab-fees', 'tab-proposals', 'tab-users', 'tab-reports', 'tab-resident-portal'],
+    BAN_QUAN_LY: {
+        name: 'Ban Quản Lý (BQL)',
+        badgeClass: 'role-bql',
+        badgeText: '🏢 VAI TRÒ: BAN QUẢN LÝ (BQL)',
+        description: '<strong>Phạm vi Ban Quản Lý:</strong> Toàn quyền Thêm/Sửa/Xóa Căn hộ & Hộ khẩu, Nhân khẩu cư dân, Tạm trú / Tạm vắng, Phương tiện gửi xe, Cấu hình danh mục khoản thu & đơn giá, Phê duyệt tài khoản Chủ hộ mới đăng ký, Duyệt & Trả lời chính thức kiến nghị của cư dân và Xem báo cáo tài chính.',
+        allowedTabs: ['tab-dashboard', 'tab-apartments', 'tab-residents', 'tab-temporary', 'tab-vehicles', 'tab-fees', 'tab-periods', 'tab-proposals', 'tab-users', 'tab-reports'],
         defaultTab: 'tab-dashboard'
     },
     KE_TOAN: {
         name: 'Kế toán / Thu ngân',
         badgeClass: '',
         badgeText: '💼 VAI TRÒ: KẾ TOÁN / THU NGÂN',
-        description: '<strong>Phạm vi Kế toán / Thu ngân:</strong> Quản lý các nội dung tài chính: Lập đợt thu tự động theo diện tích sàn, số xe & số ngày thực tế (UC07), Nhập tiền điện nước thu hộ (UC08), Thu tiền phí & In biên lai laser chuẩn (UC09), Xem công nợ và Báo cáo tài chính (UC10). <em>(Thu ngân có quyền xem các bảng Căn hộ, Phương tiện, Đơn giá do Ban Quản Trị quản lý; không có quyền thêm/sửa/xóa căn hộ hay cư dân).</em>',
+        description: '<strong>Phạm vi Kế toán / Thu ngân:</strong> Quản lý các nội dung tài chính: Lập đợt thu tự động theo diện tích sàn, số xe & số ngày thực tế, Nhập tiền điện nước thu hộ, Thu tiền phí & In biên lai laser chuẩn, Xem công nợ và Báo cáo tài chính. <em>(Thu ngân có quyền xem các bảng Căn hộ, Phương tiện, Đơn giá do Ban Quản Lý quản lý; không có quyền thêm/sửa/xóa căn hộ hay cư dân).</em>',
         allowedTabs: ['tab-dashboard', 'tab-apartments', 'tab-vehicles', 'tab-fees', 'tab-periods', 'tab-utilities', 'tab-collection', 'tab-reports'],
         defaultTab: 'tab-dashboard'
     },
@@ -79,7 +79,7 @@ const ROLE_PERMISSIONS = {
         name: 'Cư dân / Chủ hộ',
         badgeClass: 'role-cudan',
         badgeText: '🏡 VAI TRÒ: CƯ DÂN / CHỦ HỘ',
-        description: '<strong>Phạm vi Cư dân / Chủ hộ:</strong> Xem thông tin căn hộ, Cập nhật thông tin liên hệ căn hộ, Đăng ký thành viên gia đình, Đăng ký phương tiện (ô tô, xe máy), Gửi đề xuất/kiến nghị tới Ban Quản Trị, Tra cứu hóa đơn các khoản phí, Nộp tiền online qua VietQR 24/7 và Xuất hóa đơn điện tử online chuẩn VAT.',
+        description: '<strong>Phạm vi Cư dân / Chủ hộ:</strong> Xem thông tin căn hộ, Cập nhật thông tin liên hệ căn hộ, Đăng ký thành viên gia đình, Đăng ký phương tiện (ô tô, xe máy), Gửi đề xuất/kiến nghị tới Ban Quản Lý, Tra cứu hóa đơn các khoản phí, Nộp tiền online qua VietQR 24/7 và Xuất hóa đơn điện tử online chuẩn VAT.',
         allowedTabs: ['tab-resident-portal', 'tab-fees'],
         defaultTab: 'tab-resident-portal'
     }
@@ -87,7 +87,7 @@ const ROLE_PERMISSIONS = {
 
 const TEST_ACCOUNTS = {
     'ADMIN': { username: 'admin', pass: 'admin123' },
-    'BAN_QUAN_TRI': { username: 'bqt_truongban', pass: 'bqt123' },
+    'BAN_QUAN_LY': { username: 'bql_truongban', pass: 'bql123' },
     'KE_TOAN': { username: 'ketoan_minh', pass: 'ketoan123' },
     'cudan_a1205': { username: 'cudan_a1205', pass: '123456' },
     'cudan_b1104': { username: 'cudan_b1104', pass: '123456' },
@@ -232,7 +232,7 @@ function applyRolePermissions(role) {
 
     if (avatarEl) {
         if (userRole === 'ADMIN') avatarEl.textContent = 'AD';
-        else if (userRole === 'BAN_QUAN_TRI') avatarEl.textContent = 'BQT';
+        else if (userRole === 'BAN_QUAN_LY') avatarEl.textContent = 'BQL';
         else if (userRole === 'KE_TOAN') avatarEl.textContent = 'KT';
         else avatarEl.textContent = 'CD';
     }
@@ -251,7 +251,7 @@ function applyRolePermissions(role) {
     const bannerDesc = document.getElementById('banner-role-desc');
 
     if (banner) {
-        banner.classList.remove('role-admin', 'role-bqt', 'role-cudan');
+        banner.classList.remove('role-admin', 'role-bql', 'role-cudan');
         if (perm.badgeClass) banner.classList.add(perm.badgeClass);
     }
     if (bannerBadge) {
@@ -715,8 +715,8 @@ function renderApartmentsTable(apartments) {
         const badgeClass = apt.trang_thai === 'DANG_O' ? 'badge-success' : (apt.trang_thai === 'CHO_THUE' ? 'badge-warning' : 'badge-neutral');
         const statusText = apt.trang_thai === 'DANG_O' ? 'Đang ở' : (apt.trang_thai === 'CHO_THUE' ? 'Cho thuê' : 'Còn trống');
 
-        const actionBtn = (state.currentUser.role !== 'BAN_QUAN_TRI') 
-            ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Trị có thẩm quyền Thêm/Sửa/Xóa căn hộ (UC02)">👁️ Chỉ xem</span>`
+        const actionBtn = (state.currentUser.role !== 'BAN_QUAN_LY') 
+            ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Lý có thẩm quyền Thêm/Sửa/Xóa căn hộ">👁️ Chỉ xem</span>`
             : `<button class="btn btn-sm btn-danger" onclick="deleteApartment(${apt.ma_ho}, '${apt.so_can_ho}')">Xóa</button>`;
 
         tr.innerHTML = `
@@ -776,8 +776,8 @@ function renderResidentsTable(residents) {
     tbody.innerHTML = '';
     residents.forEach(r => {
         const tr = document.createElement('tr');
-        const actionBtn = (state.currentUser.role !== 'BAN_QUAN_TRI')
-            ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Trị có thẩm quyền Thêm/Sửa/Xóa nhân khẩu (UC03)">👁️ Chỉ xem</span>`
+        const actionBtn = (state.currentUser.role !== 'BAN_QUAN_LY')
+            ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Lý có thẩm quyền Thêm/Sửa/Xóa nhân khẩu">👁️ Chỉ xem</span>`
             : `<button class="btn btn-sm btn-danger" onclick="deleteResident(${r.ma_nk}, '${r.ho_ten}')">Xóa</button>`;
 
         tr.innerHTML = `
@@ -828,8 +828,8 @@ async function loadTemporaryResidence() {
         res.data.forEach(item => {
             const tr = document.createElement('tr');
             const isTT = item.loai === 'TAM_TRU';
-            const actionBtn = (state.currentUser.role !== 'BAN_QUAN_TRI')
-                ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Trị có thẩm quyền Thêm/Sửa/Xóa tạm trú tạm vắng (UC04)">👁️ Chỉ xem</span>`
+            const actionBtn = (state.currentUser.role !== 'BAN_QUAN_LY')
+                ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Lý có thẩm quyền Thêm/Sửa/Xóa tạm trú tạm vắng">👁️ Chỉ xem</span>`
                 : `<button class="btn btn-sm btn-danger" onclick="deleteTemporary(${item.ma_ttv})">Xóa</button>`;
             tr.innerHTML = `
                 <td><strong>${item.ho_ten}</strong> (CCCD: ${item.so_cccd || '---'})</td>
@@ -872,8 +872,8 @@ async function loadVehicles() {
             const price = isCar ? '1.200.000 đ/tháng' : (v.loai_xe === 'XE_MAY' ? '70.000 đ/tháng' : '40.000 đ/tháng');
             const typeText = isCar ? '🚗 Ô tô' : (v.loai_xe === 'XE_MAY' ? '🛵 Xe máy' : '🚲 Xe đạp điện');
 
-            const actionBtn = (state.currentUser.role !== 'BAN_QUAN_TRI') 
-                ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Trị có thẩm quyền Thêm/Sửa/Xóa phương tiện (UC05)">👁️ Chỉ xem</span>`
+            const actionBtn = (state.currentUser.role !== 'BAN_QUAN_LY') 
+                ? `<span class="badge badge-neutral" title="Chỉ Ban Quản Lý có thẩm quyền Thêm/Sửa/Xóa phương tiện">👁️ Chỉ xem</span>`
                 : `<button class="btn btn-sm btn-danger" onclick="deleteVehicle(${v.ma_pt}, '${v.bien_so}')">Hủy gửi xe</button>`;
 
             tr.innerHTML = `
@@ -927,8 +927,8 @@ async function loadFees() {
             else if (f.cach_tinh === 'THEO_HO') calcText = 'Theo định mức từng hộ';
             else calcText = 'Nhập hóa đơn thực tế';
 
-            const isBqt = state.currentUser.role === 'BAN_QUAN_TRI';
-            const feeActions = isBqt
+            const isBql = state.currentUser.role === 'BAN_QUAN_LY';
+            const feeActions = isBql
                 ? `<button class="btn btn-sm btn-secondary" onclick="openEditFeeModal(${JSON.stringify(f).replace(/"/g, '&quot;')})">✏️ Sửa giá</button>`
                 : `<span class="badge badge-neutral">👁️ Chỉ xem</span>`;
 
@@ -952,7 +952,7 @@ async function loadFees() {
 function openCreateFeeModal() {
     document.getElementById('form-fee')?.reset();
     document.getElementById('fee-ma-kt').value = '';
-    document.getElementById('modal-fee-title').textContent = 'Thêm Loại Khoản Thu Mới (UC06)';
+    document.getElementById('modal-fee-title').textContent = 'Thêm Loại Khoản Thu Mới';
     openModal('modal-fee');
 }
 
@@ -1197,7 +1197,7 @@ function previewReceipt(receipt) {
 
     document.getElementById('rec-amount-num').textContent = formatVND(receipt.so_tien);
     document.getElementById('rec-amount-words').textContent = numberToVietnameseWords(receipt.so_tien);
-    document.getElementById('rec-method').textContent = receipt.phuong_thuc === 'CHUYEN_KHOAN' ? 'Chuyển khoản ngân hàng' : 'Tiền mặt tại văn phòng BQT';
+    document.getElementById('rec-method').textContent = receipt.phuong_thuc === 'CHUYEN_KHOAN' ? 'Chuyển khoản ngân hàng' : 'Tiền mặt tại văn phòng BQL';
 
     document.getElementById('rec-sign-payer').textContent = receipt.nguoi_nop;
     document.getElementById('rec-sign-cashier').textContent = receipt.ten_thu_ngan || state.currentUser.fullname;
@@ -1256,7 +1256,7 @@ async function loadUsers() {
             const isLocked = u.trang_thai === 'KHOA';
             const isPending = u.trang_thai === 'CHO_DUYET';
             const isRootAdmin = u.ten_dang_nhap.toLowerCase() === 'admin' || (u.ma_tk === 1 && u.vai_tro === 'ADMIN');
-            const roleBadge = u.vai_tro === 'ADMIN' ? 'badge-danger' : (u.vai_tro === 'BAN_QUAN_TRI' ? 'badge-primary' : (u.vai_tro === 'KE_TOAN' ? 'badge-warning' : 'badge-success'));
+            const roleBadge = u.vai_tro === 'ADMIN' ? 'badge-danger' : (u.vai_tro === 'BAN_QUAN_LY' ? 'badge-primary' : (u.vai_tro === 'KE_TOAN' ? 'badge-warning' : 'badge-success'));
 
             let statusHtml = `<span class="badge badge-success">Hoạt động</span>`;
             if (isPending) statusHtml = `<span class="badge badge-warning">⏳ Chờ duyệt (CHO_DUYET)</span>`;
@@ -1268,7 +1268,7 @@ async function loadUsers() {
             }
             if (isAdmin) {
                 if (isRootAdmin) {
-                    actionHtml += `<span class="badge badge-neutral" title="Tài khoản Quản trị viên gốc được bảo vệ (BR-12)">🔒 Admin gốc</span>`;
+                    actionHtml += `<span class="badge badge-neutral" title="Tài khoản Quản lý viên gốc được bảo vệ (BR-12)">🔒 Admin gốc</span>`;
                 } else {
                     actionHtml += `
                         <button class="btn btn-sm ${isLocked ? 'btn-success' : 'btn-danger'}" onclick="toggleUser(${u.ma_tk})">
@@ -1350,8 +1350,8 @@ async function executeRestore() {
             const data = JSON.parse(e.target.result);
             const res = await API.system.restore(data);
             showToast(res.message, 'success');
-            loadDashboard();
-            loadApartments();
+            loadUsers();
+            loadAdminProposals();
         } catch (err) {
             showToast(`Lỗi phục hồi: ${err.message}`, 'error');
         }
@@ -1503,18 +1503,18 @@ async function loadResidentPortal(maHo = 1) {
             });
         }
 
-        // Bảng kiến nghị & đề xuất của căn hộ gửi tới Ban Quản Trị
+        // Bảng kiến nghị & đề xuất của căn hộ gửi tới Ban Quản Lý
         const tbodyProposals = document.getElementById('res-proposals-tbody');
         if (tbodyProposals) {
             tbodyProposals.innerHTML = '';
             const proposals = data.proposals || [];
             if (proposals.length === 0) {
-                tbodyProposals.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:16px;">Căn hộ chưa gửi đề xuất, kiến nghị nào tới Ban Quản Trị.</td></tr>`;
+                tbodyProposals.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:16px;">Căn hộ chưa gửi đề xuất, kiến nghị nào tới Ban Quản Lý.</td></tr>`;
             } else {
                 proposals.forEach(p => {
                     const tr = document.createElement('tr');
                     let badgeClass = 'badge-pending';
-                    let statusText = 'Chờ BQT duyệt';
+                    let statusText = 'Chờ BQL duyệt';
                     if (p.trang_thai === 'DA_DUYET') { badgeClass = 'badge-approved'; statusText = 'Đã duyệt'; }
                     else if (p.trang_thai === 'DANG_XU_LY') { badgeClass = 'badge-processing'; statusText = 'Đang xử lý'; }
                     else if (p.trang_thai === 'HOAN_THANH') { badgeClass = 'badge-completed'; statusText = 'Đã hoàn thành'; }
@@ -1527,7 +1527,7 @@ async function loadResidentPortal(maHo = 1) {
                         <td><span class="badge ${badgeClass}">${statusText}</span></td>
                         <td>${p.ngay_gui}</td>
                         <td>
-                            <div style="font-size:12.5px;">${p.phan_hoi_bqt || '<span style="color:var(--text-muted)">BQT chưa phản hồi</span>'}</div>
+                            <div style="font-size:12.5px;">${p.phan_hoi_bql || '<span style="color:var(--text-muted)">BQL chưa phản hồi</span>'}</div>
                             ${p.nguoi_duyet ? `<div style="font-size:11px; color:var(--primary); margin-top:2px;">Duyệt bởi: <strong>${p.nguoi_duyet}</strong> (${p.ngay_duyet || ''})</div>` : ''}
                         </td>
                     `;
@@ -1565,7 +1565,7 @@ function openOnlinePayment(maCt, feeTitle, amount, soCanHo, batchItems = null) {
     document.getElementById('online-pay-memo').textContent = memo;
 
     // Sinh mã QR ngân hàng chuẩn VietQR
-    const qrUrl = `https://img.vietqr.io/image/970422-0987654321-compact2.png?amount=${Math.round(amount)}&addInfo=${encodeURIComponent(memo)}&accountName=BAN%20QUAN%20TRI%20CHUNG%20CU%20BLUE%20MOON`;
+    const qrUrl = `https://img.vietqr.io/image/970422-0987654321-compact2.png?amount=${Math.round(amount)}&addInfo=${encodeURIComponent(memo)}&accountName=BAN%20QUAN%20LY%20CHUNG%20CU%20BLUE%20MOON`;
     document.getElementById('vietqr-img').src = qrUrl;
 
     openModal('modal-resident-pay');
@@ -1716,7 +1716,7 @@ async function handleAddResidentProposal() {
 }
 
 // ====================================================================
-// QUẢN LÝ DUYỆT ĐỀ XUẤT & KIẾN NGHỊ DÀNH CHO ADMIN & BAN QUẢN TRỊ
+// QUẢN LÝ DUYỆT ĐỀ XUẤT & KIẾN NGHỊ DÀNH CHO ADMIN & BAN QUẢN LÝ
 // ====================================================================
 let adminProposalsList = [];
 let currentFilterProposalStatus = 'ALL';
@@ -1759,14 +1759,14 @@ function renderAdminProposals(list) {
     list.forEach(p => {
         const tr = document.createElement('tr');
         let badgeClass = 'badge-pending';
-        let statusText = 'Chờ BQT duyệt';
+        let statusText = 'Chờ BQL duyệt';
         if (p.trang_thai === 'DA_DUYET') { badgeClass = 'badge-approved'; statusText = 'Đã duyệt'; }
         else if (p.trang_thai === 'DANG_XU_LY') { badgeClass = 'badge-processing'; statusText = 'Đang xử lý'; }
         else if (p.trang_thai === 'DA_XU_LY' || p.trang_thai === 'HOAN_THANH') { badgeClass = 'badge-completed'; statusText = 'Đã xử lý'; }
         else if (p.trang_thai === 'TU_CHOI') { badgeClass = 'badge-rejected'; statusText = 'Từ chối'; }
 
         const idVal = p.ma_yc || p.ma_kn;
-        const replyVal = p.phan_hoi || p.phan_hoi_bqt;
+        const replyVal = p.phan_hoi || p.phan_hoi_bql;
 
         tr.innerHTML = `
             <td><code>KN-${idVal}</code></td>
@@ -1813,14 +1813,14 @@ function openReviewProposalModal(proposal) {
     if (contentEl) contentEl.textContent = proposal.noi_dung || '';
     if (statusEl) statusEl.value = proposal.trang_thai;
     if (replyEl) {
-        replyEl.value = proposal.phan_hoi || proposal.phan_hoi_bqt || '';
-        const isBqt = state.currentUser.role === 'BAN_QUAN_TRI';
-        replyEl.readOnly = !isBqt;
-        replyEl.required = isBqt;
-        replyEl.placeholder = isBqt
-            ? 'Nhập câu trả lời hoặc biện pháp giải quyết chính thức của Ban Quản Trị...'
-            : 'Chỉ Ban Quản Trị (BAN_QUAN_TRI) mới có thẩm quyền ghi nội dung trả lời kiến nghị (BR-15). Admin chỉ duyệt trạng thái.';
-        replyEl.style.backgroundColor = isBqt ? '' : 'var(--bg-subtle)';
+        replyEl.value = proposal.phan_hoi || proposal.phan_hoi_bql || '';
+        const isBql = state.currentUser.role === 'BAN_QUAN_LY';
+        replyEl.readOnly = !isBql;
+        replyEl.required = isBql;
+        replyEl.placeholder = isBql
+            ? 'Nhập câu trả lời hoặc biện pháp giải quyết chính thức của Ban Quản Lý...'
+            : 'Chỉ Ban Quản Lý (BAN_QUAN_LY) mới có thẩm quyền ghi nội dung trả lời kiến nghị (BR-15). Admin chỉ duyệt trạng thái.';
+        replyEl.style.backgroundColor = isBql ? '' : 'var(--bg-subtle)';
     }
 
     openModal('modal-review-proposal');
@@ -1830,10 +1830,10 @@ async function handleSaveProposalReview() {
     const maKn = document.getElementById('rev-prop-id')?.value;
     const status = document.getElementById('rev-prop-status')?.value;
     const reply = document.getElementById('rev-prop-reply')?.value.trim();
-    const isBqt = state.currentUser.role === 'BAN_QUAN_TRI';
+    const isBql = state.currentUser.role === 'BAN_QUAN_LY';
 
-    if (isBqt && !reply) {
-        showToast('Vui lòng nhập nội dung ý kiến hoặc giải pháp phản hồi của Ban Quản Trị cho cư dân!', 'error');
+    if (isBql && !reply) {
+        showToast('Vui lòng nhập nội dung ý kiến hoặc giải pháp phản hồi của Ban Quản Lý cho cư dân!', 'error');
         return;
     }
 
@@ -1842,11 +1842,11 @@ async function handleSaveProposalReview() {
             ma_yc: maKn,
             ma_kn: maKn,
             trang_thai: status,
-            nguoi_duyet: state.currentUser.fullname || (isBqt ? 'Ban Quản Trị' : 'Admin Quản Trị')
+            nguoi_duyet: state.currentUser.fullname || (isBql ? 'Ban Quản Lý' : 'Admin Quản Lý')
         };
-        if (isBqt) {
+        if (isBql) {
             payload.phan_hoi = reply;
-            payload.phan_hoi_bqt = reply;
+            payload.phan_hoi_bql = reply;
         }
         const res = await API.proposals.review(payload);
         showToast(res.message, 'success');
@@ -1889,7 +1889,7 @@ function previewInvoice(data) {
     document.getElementById('inv-total').textContent = formatVND(amount);
     document.getElementById('inv-words').textContent = numberToVietnameseWords(amount);
 
-    document.getElementById('inv-signer-name').textContent = 'BAN QUẢN TRỊ CHUNG CƯ BLUE MOON';
+    document.getElementById('inv-signer-name').textContent = 'BAN QUẢN LÝ CHUNG CƯ BLUE MOON';
     document.getElementById('inv-sign-date').textContent = dateStr;
 
     openModal('modal-invoice-preview');
@@ -2212,7 +2212,7 @@ function initFormListeners() {
     document.getElementById('btn-res-add-proposal')?.addEventListener('click', openResidentProposalModal);
     document.getElementById('btn-save-res-proposal')?.addEventListener('click', handleAddResidentProposal);
 
-    // 13. Nghiệp vụ Duyệt Đề Xuất & Kiến Nghị (Admin & BQT)
+    // 13. Nghiệp vụ Duyệt Đề Xuất & Kiến Nghị (Admin & BQL)
     document.getElementById('filter-proposals-all')?.addEventListener('click', () => filterAdminProposals('ALL'));
     document.getElementById('filter-proposals-pending')?.addEventListener('click', () => filterAdminProposals('CHO_DUYET'));
     document.getElementById('filter-proposals-approved')?.addEventListener('click', () => filterAdminProposals('DA_DUYET'));
@@ -2238,6 +2238,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (state.currentUser.role === 'CU_DAN') {
         loadResidentPortal(state.currentUser.ma_ho || 6);
         loadFees();
+    } else if (state.currentUser.role === 'ADMIN') {
+        loadUsers();
+        loadAdminProposals();
     } else {
         loadDashboard();
         loadApartments();

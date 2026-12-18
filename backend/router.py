@@ -4,7 +4,7 @@
 FILE: router.py
 MÔ TẢ: Bộ định tuyến HTTP Request (HTTP Router & Controller Dispatcher).
        Điều hướng các REST API (GET, POST, PUT, DELETE) tới đúng Handler
-       của từng vai trò: Auth, Admin, Ban Quản Trị, Kế Toán và Cư Dân
+       của từng vai trò: Auth, Admin, Ban Quản Lý, Kế Toán và Cư Dân
        theo chuẩn REST URI tại Mục 5.3 Đặc tả SRS.
 ====================================================================
 """
@@ -18,7 +18,7 @@ from backend.helpers import read_json_body, send_json
 from backend.handlers import (
     auth_handler,
     admin_handler,
-    bqt_handler,
+    bql_handler,
     ketoan_handler,
     cudan_handler
 )
@@ -52,17 +52,17 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
         query_params = urllib.parse.parse_qs(parsed_path.query)
 
         if path == "/api/apartments":
-            return bqt_handler.get_apartments(self)
+            return bql_handler.get_apartments(self)
         elif path == "/api/residents":
-            return bqt_handler.get_residents(self, query_params)
+            return bql_handler.get_residents(self, query_params)
         elif path == "/api/temporary-residence":
-            return bqt_handler.get_temporary(self)
+            return bql_handler.get_temporary(self)
         elif path == "/api/vehicles":
-            return bqt_handler.get_vehicles(self)
+            return bql_handler.get_vehicles(self)
         elif path == "/api/fees":
-            return bqt_handler.get_fees(self)
+            return bql_handler.get_fees(self)
         elif path == "/api/proposals":
-            return bqt_handler.get_proposals(self, query_params)
+            return bql_handler.get_proposals(self, query_params)
         elif path == "/api/periods":
             return ketoan_handler.get_periods(self)
         elif path.startswith("/api/periods/") and path.endswith("/details"):
@@ -103,19 +103,19 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
         elif path == "/api/auth/register":
             return auth_handler.handle_register(self, body)
         elif path == "/api/apartments":
-            return bqt_handler.create_apartment(self, body)
+            return bql_handler.create_apartment(self, body)
         elif path == "/api/residents":
-            return bqt_handler.create_resident(self, body)
+            return bql_handler.create_resident(self, body)
         elif path == "/api/temporary-residence":
-            return bqt_handler.create_temporary(self, body)
+            return bql_handler.create_temporary(self, body)
         elif path == "/api/vehicles":
-            return bqt_handler.create_vehicle(self, body)
+            return bql_handler.create_vehicle(self, body)
         elif path == "/api/fees":
-            return bqt_handler.create_fee(self, body)
+            return bql_handler.create_fee(self, body)
         elif path == "/api/proposals":
-            return bqt_handler.create_proposal(self, body)
+            return bql_handler.create_proposal(self, body)
         elif path == "/api/proposals/review":
-            return bqt_handler.review_proposal(self, body)
+            return bql_handler.review_proposal(self, body)
         elif path == "/api/periods":
             return ketoan_handler.create_period(self, body)
         elif path == "/api/utility-bills":
@@ -153,29 +153,29 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
         if path.startswith("/api/users/") and path.endswith("/toggle") and len(parts) >= 4 and parts[3].isdigit():
             return admin_handler.toggle_user(self, int(parts[3]))
 
-        # PUT /api/users/{id}/approve (BQT hoặc Admin phê duyệt tài khoản Chủ hộ CHO_DUYET -> HOAT_DONG)
+        # PUT /api/users/{id}/approve (BQL hoặc Admin phê duyệt tài khoản Chủ hộ CHO_DUYET -> HOAT_DONG)
         if path.startswith("/api/users/") and path.endswith("/approve") and len(parts) >= 4 and parts[3].isdigit():
             return admin_handler.approve_user(self, int(parts[3]))
 
         # PUT /api/apartments/{id}
         if len(parts) == 4 and parts[1] == "api" and parts[2] == "apartments" and parts[3].isdigit():
-            return bqt_handler.update_apartment(self, int(parts[3]), body)
+            return bql_handler.update_apartment(self, int(parts[3]), body)
 
         # PUT /api/residents/{id}
         if len(parts) == 4 and parts[1] == "api" and parts[2] == "residents" and parts[3].isdigit():
-            return bqt_handler.update_resident(self, int(parts[3]), body)
+            return bql_handler.update_resident(self, int(parts[3]), body)
 
         # PUT /api/temporary-residence/{id}
         if len(parts) == 4 and parts[1] == "api" and parts[2] == "temporary-residence" and parts[3].isdigit():
-            return bqt_handler.update_temporary(self, int(parts[3]), body)
+            return bql_handler.update_temporary(self, int(parts[3]), body)
 
         # PUT /api/vehicles/{id}
         if len(parts) == 4 and parts[1] == "api" and parts[2] == "vehicles" and parts[3].isdigit():
-            return bqt_handler.update_vehicle(self, int(parts[3]), body)
+            return bql_handler.update_vehicle(self, int(parts[3]), body)
 
         # PUT /api/fees/{id}
         if len(parts) == 4 and parts[1] == "api" and parts[2] == "fees" and parts[3].isdigit():
-            return bqt_handler.update_fee(self, int(parts[3]), body)
+            return bql_handler.update_fee(self, int(parts[3]), body)
 
         # PUT /api/utility-bills
         if path == "/api/utility-bills":
@@ -187,7 +187,7 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
 
         # PUT /api/proposals/review
         if path == "/api/proposals/review":
-            return bqt_handler.review_proposal(self, body)
+            return bql_handler.review_proposal(self, body)
 
         send_json(self, {"success": False, "message": "Không tìm thấy PUT Endpoint!"}, 404)
 
@@ -203,14 +203,14 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
             resource = parts[2]
             item_id = int(parts[3])
             if resource == "apartments":
-                return bqt_handler.delete_apartment(self, item_id)
+                return bql_handler.delete_apartment(self, item_id)
             elif resource == "residents":
-                return bqt_handler.delete_resident(self, item_id)
+                return bql_handler.delete_resident(self, item_id)
             elif resource == "vehicles":
-                return bqt_handler.delete_vehicle(self, item_id)
+                return bql_handler.delete_vehicle(self, item_id)
             elif resource == "temporary-residence":
-                return bqt_handler.delete_temporary(self, item_id)
+                return bql_handler.delete_temporary(self, item_id)
             elif resource == "fees":
-                return bqt_handler.delete_fee(self, item_id)
+                return bql_handler.delete_fee(self, item_id)
 
         send_json(self, {"success": False, "message": "Không tìm thấy tài nguyên cần xóa!"}, 404)

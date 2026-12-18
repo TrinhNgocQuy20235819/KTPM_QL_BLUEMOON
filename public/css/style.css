@@ -965,7 +965,7 @@ body {
     border-color: rgba(239, 68, 68, 0.3);
 }
 
-.role-permission-banner.role-bqt {
+.role-permission-banner.role-bql {
     background: linear-gradient(135deg, rgba(139, 92, 246, 0.08), rgba(59, 130, 246, 0.08));
     border-color: rgba(139, 92, 246, 0.3);
 }
@@ -990,7 +990,7 @@ body {
 }
 
 .role-admin .banner-badge { background: #dc2626; }
-.role-bqt .banner-badge { background: #7c3aed; }
+.role-bql .banner-badge { background: #7c3aed; }
 .role-cudan .banner-badge { background: #059669; }
 
 .banner-text {
@@ -1284,7 +1284,7 @@ body {
 }
 
 .quick-btn.admin:hover { border-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
-.quick-btn.bqt:hover { border-color: #8b5cf6; background: rgba(139, 92, 246, 0.08); }
+.quick-btn.bql:hover { border-color: #8b5cf6; background: rgba(139, 92, 246, 0.08); }
 .quick-btn.ketoan:hover { border-color: #2563eb; background: rgba(37, 99, 235, 0.08); }
 .quick-btn.cudan:hover { border-color: #10b981; background: rgba(16, 185, 129, 0.08); }
 .quick-btn.cudan.warning:hover { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); }

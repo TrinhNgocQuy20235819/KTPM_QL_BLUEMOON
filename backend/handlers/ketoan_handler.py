@@ -33,10 +33,11 @@ from backend.helpers import (
 def get_periods(handler):
     """GET /api/periods - Lấy danh sách các đợt thu phí."""
     role = get_caller_role(handler)
-    if role == "CU_DAN":
+    if role not in ("KE_TOAN", "BAN_QUAN_LY"):
         return send_json(handler, {
             "success": False,
-            "message": "Từ chối truy cập (403): Cư dân không có quyền truy cập quản lý đợt thu toàn tòa nhà!"
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Chỉ Kế toán hoặc Ban Quản Lý mới có quyền truy cập đợt thu phí!"
         }, 403)
 
     conn = get_db()
@@ -58,11 +59,11 @@ def create_period(handler, body):
     Khởi tạo đợt thu mới và tự động tính phí cho toàn bộ căn hộ đang sử dụng (UC07, BR-08, RULE-01..03).
     """
     role = get_caller_role(handler, body)
-    if role not in ("KE_TOAN", "BAN_QUAN_TRI", "ADMIN"):
+    if role not in ("KE_TOAN", "BAN_QUAN_LY"):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Vai trò của bạn không được phép lập đợt thu phí!"
+            "message": "Từ chối truy cập (403): Chỉ Kế toán hoặc Ban Quản Lý mới được phép lập đợt thu phí!"
         }, 403)
 
     if not isinstance(body, dict):
@@ -191,7 +192,7 @@ def update_utility_bills(handler, body):
     - Chặn với HTTP 409 Conflict nếu số tiền phải nộp mới nhỏ hơn số tiền đã nộp (so_tien < so_tien_da_nop).
     """
     role = get_caller_role(handler, body)
-    if role not in ("KE_TOAN", "ADMIN"):
+    if role != "KE_TOAN":
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
@@ -339,7 +340,7 @@ def collect_fee(handler, body):
     """
     user = get_current_user(handler, body)
     role = get_caller_role(handler, body)
-    if role not in ("KE_TOAN", "ADMIN"):
+    if role != "KE_TOAN":
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",

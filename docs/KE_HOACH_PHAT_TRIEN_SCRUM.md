@@ -22,7 +22,7 @@
 Chung cư Blue Moon có quy mô căn hộ lớn với mật độ dân cư cao. Trước đây công tác quản lý hoàn toàn dựa vào sổ tay và bảng tính Excel thủ công, dẫn đến sai sót tính phí, thất thoát dữ liệu gửi xe và khó khăn khi đối soát công nợ.
 
 Nhóm lựa chọn mô hình **Agile/Scrum** với chu kỳ 2 tuần/Sprint vì các lý do chiến lược:
-1. **Trải nghiệm sản phẩm sớm:** Ban Quản Trị (đóng vai trò Product Owner) được trải nghiệm phần mềm qua từng Sprint Demo (tuần 4, 6, 8, 10), phát hiện sớm sai lệch tính toán.
+1. **Trải nghiệm sản phẩm sớm:** Ban Quản Lý (đóng vai trò Product Owner) được trải nghiệm phần mềm qua từng Sprint Demo (tuần 4, 6, 8, 10), phát hiện sớm sai lệch tính toán.
 2. **Thích ứng linh hoạt với thay đổi:** Các quy định về mức thu, đơn giá dịch vụ và các kịch bản ngoại lệ (như hộ chuyển đến giữa tháng theo Change Request CR-003) có thể được bổ sung vào Sprint tiếp theo mà không phá vỡ cấu trúc hệ thống.
 3. **Kiểm soát chất lượng liên tục:** Mỗi tính năng đều trải qua quy trình kiểm thử và nghiệm thu nghiêm ngặt trước khi được đánh dấu hoàn thành (Definition of Done).
 
@@ -61,7 +61,7 @@ gantt
 
 ## 4. CÁC MỐC KIỂM SOÁT TIẾN ĐỘ CHÍNH (MILESTONES)
 
-* **Mốc M1 (Hạn: 18/10/2026):** Hoàn thiện tài liệu SRS, tài liệu thiết kế CSDL (ERD 9 bảng), đặc tả Use-case và Prototype giao diện được Ban Quản Trị duyệt.
+* **Mốc M1 (Hạn: 18/10/2026):** Hoàn thiện tài liệu SRS, tài liệu thiết kế CSDL (ERD 9 bảng), đặc tả Use-case và Prototype giao diện được Ban Quản Lý duyệt.
 * **Mốc M2 (Hạn: 15/11/2026):** Hoàn thành Sprint 1 & 2: Bản demo chạy thử phân hệ Quản lý căn hộ, cư dân, xe và danh mục khoản thu.
 * **Mốc M3 (Hạn: 13/12/2026):** Hoàn thành Sprint 3 & 4: Bản Beta tích hợp hoàn chỉnh tính năng sinh hóa đơn, thu phí, in biên lai laser và trích xuất báo cáo.
 * **Mốc M4 (Hạn: 27/12/2026):** Nghiệm thu UAT toàn diện, bàn giao mã nguồn và tài liệu hướng dẫn sử dụng, đưa hệ thống vào vận hành thực tế.
@@ -82,7 +82,7 @@ Mỗi User Story / Task chỉ được chuyển trạng thái sang **Done** khi 
 ## 6. QUẢN LÝ THAY ĐỔI (CHANGE REQUEST CR-003)
 
 * **Mã yêu cầu:** `CR-003` (Ngày phê duyệt: 12/11/2026)
-* **Người đề xuất:** Trưởng Ban quản trị chung cư Blue Moon (Product Owner).
+* **Người đề xuất:** Trưởng Ban quản lý chung cư Blue Moon (Product Owner).
 * **Nội dung:** Đối với các căn hộ nhận bàn giao hoặc chuyển đến sinh sống giữa tháng, hệ thống cần tính toán tiền phí dịch vụ và quản lý theo đúng tỷ lệ số ngày ở thực tế thay vì thu trọn vẹn cả tháng.
 * **Giải pháp kỹ thuật:** Bổ sung trường `ngay_chuyen_den` trong bảng `HO_KHAU`. Trong hàm tính toán của `UC07`, nếu ngày chuyển đến thuộc tháng của kỳ thu, tính hệ số:
   $$\text{Tỷ lệ ngày} = \frac{30 - \text{Ngày chuyển đến} + 1}{30}$$

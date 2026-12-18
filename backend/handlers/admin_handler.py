@@ -2,7 +2,7 @@
 """
 ====================================================================
 FILE: admin_handler.py
-MÔ TẢ: Xử lý các API thuộc phân hệ Quản trị viên Hệ thống (ADMIN):
+MÔ TẢ: Xử lý các API thuộc phân hệ Quản lý viên Hệ thống (ADMIN):
        - UC11: Quản lý tài khoản & Phân quyền (RBAC), Phê duyệt tài khoản
                Chủ hộ mới đăng ký (CHO_DUYET -> HOAT_DONG), Khóa/Mở khóa
                tài khoản (bảo vệ tài khoản Admin gốc).
@@ -39,14 +39,14 @@ ALL_10_TABLES = [
 def get_users(handler):
     """
     GET /api/users
-    Lấy danh sách tài khoản người dùng (cho phép ADMIN và BAN_QUAN_TRI để BQT duyệt Chủ hộ).
+    Lấy danh sách tài khoản người dùng (cho phép ADMIN và BAN_QUAN_LY để BQL duyệt Chủ hộ).
     """
     role = get_caller_role(handler)
-    if role not in ("ADMIN", "BAN_QUAN_TRI"):
+    if role not in ("ADMIN", "BAN_QUAN_LY"):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Chỉ Quản trị viên (ADMIN) hoặc Ban Quản Trị (BAN_QUAN_TRI) mới có quyền xem danh sách tài khoản!"
+            "message": "Từ chối truy cập (403): Chỉ Quản lý viên (ADMIN) hoặc Ban Quản Lý (BAN_QUAN_LY) mới có quyền xem danh sách tài khoản!"
         }, 403)
 
     conn = get_db()
@@ -74,7 +74,7 @@ def create_user(handler, body):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Chỉ Quản trị viên (ADMIN) mới có quyền cấp tài khoản cán bộ mới!"
+            "message": "Từ chối truy cập (403): Chỉ Quản lý viên (ADMIN) mới có quyền cấp tài khoản cán bộ mới!"
         }, 403)
 
     if not isinstance(body, dict):
@@ -93,7 +93,7 @@ def create_user(handler, body):
             "message": "Vui lòng nhập đầy đủ Tên đăng nhập, Mật khẩu và Họ tên cán bộ!"
         }, 400)
 
-    if vai_tro not in ("ADMIN", "BAN_QUAN_TRI", "KE_TOAN", "CU_DAN"):
+    if vai_tro not in ("ADMIN", "BAN_QUAN_LY", "KE_TOAN", "CU_DAN"):
         return send_json(handler, {
             "success": False,
             "message": f"Vai trò '{vai_tro}' không hợp lệ!"
@@ -127,14 +127,14 @@ def approve_user(handler, ma_tk):
     """
     PUT /api/users/{id}/approve
     Phê duyệt kích hoạt tài khoản Chủ hộ mới đăng ký (chuyển từ 'CHO_DUYET' sang 'HOAT_DONG').
-    Cho phép cả BAN_QUAN_TRI và ADMIN thực hiện (UC11, BR-16).
+    Cho phép cả BAN_QUAN_LY và ADMIN thực hiện (UC11, BR-16).
     """
     role = get_caller_role(handler)
-    if role not in ("BAN_QUAN_TRI", "ADMIN"):
+    if role not in ("BAN_QUAN_LY", "ADMIN"):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Chỉ Ban Quản Trị hoặc Quản trị viên mới có quyền phê duyệt tài khoản Chủ hộ!"
+            "message": "Từ chối truy cập (403): Chỉ Ban Quản Lý hoặc Quản lý viên mới có quyền phê duyệt tài khoản Chủ hộ!"
         }, 403)
 
     conn = get_db()
@@ -175,7 +175,7 @@ def toggle_user(handler, ma_tk):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Chỉ Quản trị viên (ADMIN) mới có quyền khóa/mở khóa tài khoản!"
+            "message": "Từ chối truy cập (403): Chỉ Quản lý viên (ADMIN) mới có quyền khóa/mở khóa tài khoản!"
         }, 403)
 
     conn = get_db()
@@ -187,13 +187,13 @@ def toggle_user(handler, ma_tk):
         conn.close()
         return send_json(handler, {"success": False, "message": "Không tìm thấy người dùng!"}, 404)
 
-    # Bảo vệ tài khoản Quản trị viên gốc (admin) không bị tự khóa (BR-12)
+    # Bảo vệ tài khoản Quản lý viên gốc (admin) không bị tự khóa (BR-12)
     if user["ten_dang_nhap"].lower() == "admin" or (int(user["ma_tk"]) == 1 and user["vai_tro"] == "ADMIN"):
         conn.close()
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_PROTECTED_ADMIN",
-            "message": "Không được phép khóa tài khoản Quản trị viên gốc (admin) của hệ thống (BR-12)!"
+            "message": "Không được phép khóa tài khoản Quản lý viên gốc (admin) của hệ thống (BR-12)!"
         }, 403)
 
     new_status = "KHOA" if user["trang_thai"] == "HOAT_DONG" else "HOAT_DONG"
@@ -221,7 +221,7 @@ def backup_database(handler):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Chỉ Quản trị viên (ADMIN) mới có quyền sao lưu CSDL!"
+            "message": "Từ chối truy cập (403): Chỉ Quản lý viên (ADMIN) mới có quyền sao lưu CSDL!"
         }, 403)
 
     conn = get_db()
@@ -255,7 +255,7 @@ def restore_database(handler, body):
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Chỉ Quản trị viên (ADMIN) mới có quyền phục hồi CSDL!"
+            "message": "Từ chối truy cập (403): Chỉ Quản lý viên (ADMIN) mới có quyền phục hồi CSDL!"
         }, 403)
 
     if not isinstance(body, dict):

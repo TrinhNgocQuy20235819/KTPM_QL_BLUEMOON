@@ -28,8 +28,8 @@ d:/Tit/KTPM/
 │   ├── router.py                   # Bộ điều phối request (GET, POST, PUT, DELETE) tới từng Handler
 │   └── handlers/                   # CÁC MODULE NGHIỆP VỤ PHÂN THEO TỪNG VAI TRÒ (RBAC)
 │       ├── auth_handler.py         # Xác thực chung: Đăng nhập & Đăng ký
-│       ├── admin_handler.py        # Dành riêng cho Quản trị viên (ADMIN)
-│       ├── bqt_handler.py          # Dành riêng cho Ban Quản Trị (BAN_QUAN_TRI)
+│       ├── admin_handler.py        # Dành riêng cho Quản lý viên (ADMIN)
+│       ├── bql_handler.py          # Dành riêng cho Ban Quản Lý (BAN_QUAN_LY)
 │       ├── ketoan_handler.py       # Dành riêng cho Kế toán / Thu ngân (KE_TOAN)
 │       └── cudan_handler.py        # Dành riêng cho Cư dân / Chủ hộ (CU_DAN)
 │
@@ -40,7 +40,7 @@ d:/Tit/KTPM/
 
 ## 2. BẢN ĐỒ PHÁT TRIỂN & CHỈNH SỬA THEO TỪNG VAI TRÒ (ROLE GUIDE)
 
-### 👑 VAI TRÒ 1: QUẢN TRỊ VIÊN HỆ THỐNG (ADMIN)
+### 👑 VAI TRÒ 1: QUẢN LÝ VIÊN HỆ THỐNG (ADMIN)
 - **Nghiệp vụ phụ trách:**
   - **UC11:** Quản lý tài khoản cán bộ, cấp quyền, Khóa / Mở khóa tài khoản.
   - **UC12:** Sao lưu (Backup) toàn bộ CSDL ra JSON và Phục hồi (Restore) CSDL khi có sự cố.
@@ -53,7 +53,7 @@ d:/Tit/KTPM/
 
 ---
 
-### 🏢 VAI TRÒ 2: BAN QUẢN TRỊ (BAN_QUAN_TRI)
+### 🏢 VAI TRÒ 2: BAN QUẢN LÝ (BAN_QUAN_LY)
 - **Nghiệp vụ phụ trách:**
   - **UC02:** Quản lý Căn hộ / Hộ khẩu (thêm mới, tìm kiếm, tình trạng phòng, gán chủ hộ).
   - **UC03:** Quản lý Nhân khẩu cư dân (hồ sơ nhân thân, CCCD, quan hệ chủ hộ).
@@ -62,7 +62,7 @@ d:/Tit/KTPM/
   - **UC06:** Quản lý Danh mục Khoản thu & Đơn giá cấu hình linh hoạt.
   - **Xử lý kiến nghị:** Tiếp nhận, duyệt và phản hồi các đề xuất của cư dân các phòng gửi lên.
 - **Tập tin cần thao tác:**
-  - **Backend Logic:** `backend/handlers/bqt_handler.py`
+  - **Backend Logic:** `backend/handlers/bql_handler.py`
   - **Định tuyến API:** `backend/router.py` (nhóm routes `/api/apartments*`, `/api/residents*`, `/api/temporary-residence*`, `/api/vehicles*`, `/api/fees*`, `/api/proposals*`)
   - **Giao diện Frontend:**
     - `public/index.html`: Khối tab `#tab-apartments`, `#tab-residents`, `#tab-temporary`, `#tab-vehicles`, `#tab-fees`, `#tab-proposals`.
@@ -89,7 +89,7 @@ d:/Tit/KTPM/
 - **Nghiệp vụ phụ trách:**
   - **UC13 (Mở rộng):** Cổng thông tin Cư dân (Resident Portal): tra cứu hóa đơn, thời hạn nộp tiền (deadline), cảnh báo quá hạn.
   - **UC13 (Mở rộng):** Đóng tiền trực tuyến qua cổng **VietQR 24/7**, trừ nợ tức thì và sinh biên lai điện tử.
-  - **Tự phục vụ:** Gửi yêu cầu/kiến nghị lên BQT, tự đăng ký thành viên gia đình, tự khai báo xe gửi, cập nhật số điện thoại liên hệ của chủ hộ.
+  - **Tự phục vụ:** Gửi yêu cầu/kiến nghị lên BQL, tự đăng ký thành viên gia đình, tự khai báo xe gửi, cập nhật số điện thoại liên hệ của chủ hộ.
 - **Tập tin cần thao tác:**
   - **Backend Logic:** `backend/handlers/cudan_handler.py`
   - **Định tuyến API:** `backend/router.py` (nhóm routes `/api/resident/*`, POST `/api/proposals`)

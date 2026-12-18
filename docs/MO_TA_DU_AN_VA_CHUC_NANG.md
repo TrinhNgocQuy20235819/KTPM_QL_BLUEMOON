@@ -5,7 +5,7 @@
 **Tên viết tắt:** BMFM (BlueMoon Fee Management)  
 **Nền tảng triển khai:** Ứng dụng Web (Web Application), hoạt động trên trình duyệt máy tính và thiết bị di động  
 **Đơn vị thực hiện:** Nhóm 12 – Môn Kỹ thuật phần mềm (KTPM 2026)  
-**Nhà tài trợ / Khách hàng:** Ban Quản Trị chung cư Blue Moon  
+**Nhà tài trợ / Khách hàng:** Ban Quản Lý chung cư Blue Moon  
 
 ---
 
@@ -21,7 +21,7 @@ Chung cư Blue Moon có quy mô căn hộ lớn với mật độ dân cư cao. 
 ### 2. Mục tiêu chiến lược của dự án
 1. **Tin học hóa toàn diện:** Tự động hóa 100% quy trình từ khai báo danh mục định mức, sinh kỳ hóa đơn hàng tháng, đối soát phiếu thu đến trích xuất sổ phụ công nợ.
 2. **Tối ưu hóa năng suất:** Giảm thời gian lập bảng kê nộp phí hàng tháng của toàn bộ chung cư từ **3 ngày xuống dưới 5 giây** nhờ thuật toán tự động tính toán. Loại bỏ hoàn toàn sai sót tính toán số liệu thủ công.
-3. **Minh bạch hóa dòng tiền:** Cung cấp bảng tra cứu trực quan công nợ theo từng căn hộ, xuất báo cáo tổng hợp thu nộp định kỳ phục vụ cư dân và Ban Quản Trị giám sát.
+3. **Minh bạch hóa dòng tiền:** Cung cấp bảng tra cứu trực quan công nợ theo từng căn hộ, xuất báo cáo tổng hợp thu nộp định kỳ phục vụ cư dân và Ban Quản Lý giám sát.
 4. **Chuẩn hóa dữ liệu dân cư:** Thiết lập cơ sở dữ liệu định danh duy nhất, liên kết chặt chẽ giữa nhân khẩu, diện tích căn hộ và số lượng phương tiện sở hữu.
 
 ---
@@ -42,7 +42,7 @@ Hệ thống được thiết kế theo mô hình **Web Application hiện đạ
 [ Máy chủ Web Backend (server.py) ]
   ├── HTTP Request Handler (Routing, CORS, JSON Response)
   ├── Logic Engine (Tự động tính phí m2, xe cộ, áp dụng CR-003 tính theo ngày)
-  └── Role-based Access Control (RBAC: Admin, Ban Quản Trị, Kế Toán)
+  └── Role-based Access Control (RBAC: Admin, Ban Quản Lý, Kế Toán)
                   │
               SQL Query
                   ▼
@@ -53,7 +53,7 @@ Hệ thống được thiết kế theo mô hình **Web Application hiện đạ
 
 ### Ưu điểm nổi bật của kiến trúc:
 - **Chạy trực tiếp 1-click:** Không cần cài đặt các phần mềm phức tạp như XAMPP, Docker hay Node.js. Chỉ cần chạy file `start.bat` là hệ thống Web tự động khởi động và mở trên trình duyệt.
-- **Không phải App cài đặt:** Người dùng và cán bộ chỉ cần truy cập qua địa chỉ Web `http://localhost:8000` trên máy tính hoặc tablet tại văn phòng ban quản trị.
+- **Không phải App cài đặt:** Người dùng và cán bộ chỉ cần truy cập qua địa chỉ Web `http://localhost:8000` trên máy tính hoặc tablet tại văn phòng ban quản lý.
 - **Hỗ trợ in ấn chuyên dụng (Laser Printing):** Tích hợp mẫu in biên lai chuẩn có Quốc hiệu, tiêu ngữ, chữ ký và số tiền bằng chữ tiếng Việt, tự động căn chỉnh khổ giấy in A4/A5 khi bấm lệnh In.
 
 ---
@@ -61,38 +61,38 @@ Hệ thống được thiết kế theo mô hình **Web Application hiện đạ
 ## III. CHI TIẾT 12 CHỨC NĂNG NGHIỆP VỤ (USE-CASE SPECIFICATIONS)
 
 ### UC01: Đăng nhập & Xác thực hệ thống
-- **Tác nhân:** Tất cả người dùng (Admin, Ban Quản Trị, Kế toán).
+- **Tác nhân:** Tất cả người dùng (Admin, Ban Quản Lý, Kế toán).
 - **Mô tả:** Xác thực tài khoản cán bộ qua tên đăng nhập và mật khẩu; quản lý phiên làm việc; hiển thị thông tin và chức vụ trên thanh điều hướng.
 - **Phân quyền (RBAC):**
-  - **Quản trị viên (Admin):** Toàn quyền cấu hình tài khoản cán bộ, sao lưu và phục hồi CSDL.
-  - **Ban Quản Trị (BQT):** Quản lý căn hộ, cư dân, xe cộ, cấu hình biểu phí, xem báo cáo tổng hợp.
+  - **Quản lý viên (Admin):** Toàn quyền cấu hình tài khoản cán bộ, sao lưu và phục hồi CSDL.
+  - **Ban Quản Lý (BQL):** Quản lý căn hộ, cư dân, xe cộ, cấu hình biểu phí, xem báo cáo tổng hợp.
   - **Kế toán / Thu ngân:** Lập đợt thu phí, nhập chỉ số điện nước, thu tiền, in biên lai laser, tra cứu nợ.
 
 ### UC02: Quản lý Căn hộ / Hộ khẩu
-- **Tác nhân:** Ban Quản Trị, Kế toán.
+- **Tác nhân:** Ban Quản Lý, Kế toán.
 - **Mô tả:** Quản lý danh mục các căn hộ trong chung cư (ví dụ: A1205, B0402, C1501,...).
 - **Các trường dữ liệu:** Số hiệu căn hộ, diện tích sàn sử dụng (m²), số tầng, trạng thái căn hộ (Đang ở, Cho thuê, Còn trống), chủ hộ đại diện, ngày chuyển đến sinh sống.
 - **Nghiệp vụ:** Thêm mới căn hộ, tìm kiếm nhanh theo số phòng, lọc theo tầng và tình trạng cư trú.
 
 ### UC03: Quản lý Nhân khẩu cư dân
-- **Tác nhân:** Ban Quản Trị.
+- **Tác nhân:** Ban Quản Lý.
 - **Mô tả:** Quản lý hồ sơ định danh của toàn bộ cư dân sinh sống tại chung cư.
 - **Các trường dữ liệu:** Họ và tên, mã căn hộ, ngày tháng năm sinh, giới tính, số CCCD/định danh cá nhân, quan hệ với chủ hộ (Chủ hộ, Vợ, Chồng, Con, Bố mẹ, Người thuê), số điện thoại liên lạc.
 - **Nghiệp vụ:** Tự động đồng bộ và gán chủ hộ cho căn hộ khi thêm thành viên có quan hệ "Chủ hộ". Tìm kiếm nhanh cư dân theo tên, số CCCD hoặc căn hộ.
 
 ### UC04: Quản lý Tạm trú, Tạm vắng
-- **Tác nhân:** Ban Quản Trị.
+- **Tác nhân:** Ban Quản Lý.
 - **Mô tả:** Ghi nhận và theo dõi các biến động cư trú ngắn hạn của cư dân để phục vụ công tác an ninh trật tự và quản lý nhân khẩu.
 - **Các trường dữ liệu:** Nhân khẩu đăng ký, phân loại (Đăng ký tạm trú hoặc Khai báo tạm vắng), thời hạn (Từ ngày – Đến ngày), lý do lưu trú hoặc nơi đến.
 
 ### UC05: Quản lý Phương tiện gửi xe
-- **Tác nhân:** Ban Quản Trị, Kế toán.
+- **Tác nhân:** Ban Quản Lý, Kế toán.
 - **Mô tả:** Quản lý danh sách xe máy, ô tô, xe đạp điện được cấp thẻ gửi xe của từng căn hộ.
 - **Các trường dữ liệu:** Căn hộ sở hữu, loại phương tiện (`XE_MAY`, `O_TO`, `XE_DAP_DIEN`), biển số xe kiểm soát, tên và nhãn hiệu xe (Honda Vision, Mazda CX-5...).
 - **Nghiệp vụ:** Số lượng xe được hệ thống tự động tổng hợp để làm căn cứ tính phí trông giữ xe khi lập kỳ thu phí hàng tháng.
 
 ### UC06: Quản lý Danh mục khoản thu & Đơn giá cấu hình
-- **Tác nhân:** Ban Quản Trị.
+- **Tác nhân:** Ban Quản Lý.
 - **Mô tả:** Thiết lập bảng đơn giá linh hoạt theo nghị quyết của Hội nghị nhà chung cư mà không cần sửa mã nguồn hệ thống.
 - **Phân loại khoản thu:**
   1. **Bắt buộc:**
@@ -130,7 +130,7 @@ Hệ thống được thiết kế theo mô hình **Web Application hiện đạ
   5. Cập nhật số tiền đã nộp `so_tien_da_nop` và chuyển trạng thái tương ứng (`CHUA_NOP` ➔ `NOP_THIEU` ➔ `DA_NOP_DU`).
   6. **Xuất biên lai Laser:** Mở hộp thoại mẫu biên lai in laser chuẩn cho cư dân bao gồm:
      - Quốc hiệu, tiêu ngữ: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM".
-     - Tên Ban Quản Trị chung cư Blue Moon.
+     - Tên Ban Quản Lý chung cư Blue Moon.
      - Mã phiếu thu, số căn hộ, diện tích sàn, họ tên người nộp.
      - Bảng chi tiết khoản thu: Số tiền phải nộp, Thực nộp lần này, Còn lại.
      - Tổng số tiền bằng số và số tiền bằng chữ tiếng Việt (hàm tự động dịch tiền thành chữ chuẩn ngữ pháp).
@@ -138,21 +138,21 @@ Hệ thống được thiết kế theo mô hình **Web Application hiện đạ
      - Hỗ trợ bấm nút in để in trực tiếp ra máy in laser A4/A5 hoặc lưu thành tệp PDF.
 
 ### UC10: Thống kê, tra cứu & Báo cáo
-- **Tác nhân:** Ban Quản Trị, Kế toán.
+- **Tác nhân:** Ban Quản Lý, Kế toán.
 - **Mô tả:** Cung cấp bức tranh toàn cảnh về tình hình tài chính và dòng tiền của chung cư.
 - **Các thành phần trực quan:**
   - *Thẻ KPI:* Tổng số căn hộ, tỷ lệ lấp đầy, tổng số tiền phải thu, tổng số tiền đã thu, tổng nợ đọng, tỷ lệ hoàn thành thu nộp (%).
   - *Biểu đồ Chart.js:* So sánh trực quan giữa số tiền phải thu và số tiền đã thu theo từng loại phí (Phí dịch vụ, Phí quản lý, Phí xe ô tô, Phí xe máy...).
-  - *Bảng nợ đọng:* Liệt kê top các căn hộ nợ đọng nhiều nhất để Ban Quản Trị có kế hoạch gửi thông báo đôn đốc.
+  - *Bảng nợ đọng:* Liệt kê top các căn hộ nợ đọng nhiều nhất để Ban Quản Lý có kế hoạch gửi thông báo đôn đốc.
   - *Xuất dữ liệu:* Nút xuất báo cáo ra tệp tin CSV để mở trên Excel hoặc in trực tiếp báo cáo từ trình duyệt.
 
 ### UC11: Quản lý Tài khoản & Phân quyền cán bộ (RBAC)
-- **Tác nhân:** Quản trị viên (Admin).
+- **Tác nhân:** Quản lý viên (Admin).
 - **Mô tả:** Quản lý danh sách tài khoản cán bộ công tác tại văn phòng ban quản lý.
-- **Nghiệp vụ:** Cấp tài khoản mới, phân nhóm vai trò (`ADMIN`, `BAN_QUAN_TRI`, `KE_TOAN`), khóa tài khoản hoặc mở khóa tài khoản khi có biến động nhân sự.
+- **Nghiệp vụ:** Cấp tài khoản mới, phân nhóm vai trò (`ADMIN`, `BAN_QUAN_LY`, `KE_TOAN`), khóa tài khoản hoặc mở khóa tài khoản khi có biến động nhân sự.
 
 ### UC12: Sao lưu & Phục hồi CSDL
-- **Tác nhân:** Quản trị viên (Admin).
+- **Tác nhân:** Quản lý viên (Admin).
 - **Mô tả:** Đảm bảo an toàn và tính toàn vẹn dữ liệu của chung cư.
 - **Nghiệp vụ:**
   - *Sao lưu (Backup):* Tải về bản trích xuất toàn bộ dữ liệu của 9 bảng thực thể dưới định dạng tệp JSON có gắn dấu thời gian.
@@ -162,7 +162,7 @@ Hệ thống được thiết kế theo mô hình **Web Application hiện đạ
 - **Tác nhân:** Cư dân / Chủ hộ (Khách).
 - **Mô tả:** Cung cấp giao diện trực tuyến riêng biệt cho từng chủ hộ để theo dõi công nợ, thời hạn nộp phí và thực hiện thanh toán online tiện lợi mà không cần đến văn phòng ban quản lý.
 - **Quyền hạn & Giao diện:**
-  - Khi chủ hộ đăng nhập hoặc chuyển sang vai trò Cư Dân, hệ thống tự động ẩn các chức năng quản trị nhạy cảm của BQT và Kế toán, chỉ hiển thị thông tin thuộc về căn hộ của chính mình.
+  - Khi chủ hộ đăng nhập hoặc chuyển sang vai trò Cư Dân, hệ thống tự động ẩn các chức năng quản lý nhạy cảm của BQL và Kế toán, chỉ hiển thị thông tin thuộc về căn hộ của chính mình.
 - **Các nghiệp vụ chính:**
   1. **Xem thông tin căn hộ:** Diện tích sàn ($m^2$), số tầng, danh sách các thành viên gia đình và phương tiện gửi xe đã đăng ký.
   2. **Tra cứu hóa đơn & Hạn nộp tiền:**
@@ -171,7 +171,7 @@ Hệ thống được thiết kế theo mô hình **Web Application hiện đạ
      - Cảnh báo trực quan: Nhãn màu xanh (Còn trong hạn nộp), Nhãn màu vàng (Sắp đến hạn), Nhãn màu đỏ (Đã quá hạn nộp tiền).
   3. **Cổng thanh toán trực tuyến VietQR 24/7:**
      - Cho phép cư dân bấm nút "Đóng tiền Online" cho từng khoản hoặc nút "Đóng tiền toàn bộ bằng VietQR".
-     - Hệ thống tự động tạo mã **VietQR chuẩn ngân hàng (NAPAS 247)** có gắn sẵn số tiền chính xác, số tài khoản của Ban Quản Trị chung cư Blue Moon (`0987654321` - MBBank) và cú pháp chuyển khoản định danh duy nhất (ví dụ: `BMFM A1205 PHI DICH VU`).
+     - Hệ thống tự động tạo mã **VietQR chuẩn ngân hàng (NAPAS 247)** có gắn sẵn số tiền chính xác, số tài khoản của Ban Quản Lý chung cư Blue Moon (`0987654321` - MBBank) và cú pháp chuyển khoản định danh duy nhất (ví dụ: `BMFM A1205 PHI DICH VU`).
      - Cư dân mở ứng dụng ngân hàng bất kỳ (Vietcombank, MB, BIDV, Techcombank, MoMo...) quét mã QR để chuyển khoản.
   4. **Xác nhận thanh toán & Xuất biên lai điện tử (E-Receipt):**
      - Sau khi chuyển khoản, cư dân bấm xác nhận thanh toán trực tuyến. Hệ thống lập tức trừ sạch công nợ trong CSDL, sinh mã phiếu thu điện tử duy nhất `PT-ONLINE-YYYYMMDD-XXXX`.
@@ -205,7 +205,7 @@ Hệ thống được thiết kế chuẩn hóa dữ liệu với 9 bảng quan 
 6. `DOT_THU`: `ma_dot` (PK), `ten_dot`, `thang_nam`, `ngay_bat_dau`, `han_nop`, `trang_thai`.
 7. `CHI_TIET_THU`: `ma_ct` (PK), `ma_dot` (FK), `ma_ho` (FK), `ma_kt` (FK), `so_tien_phai_nop`, `so_tien_da_nop`, `trang_thai`, `ghi_chu`.
 8. `PHIEU_THU`: `ma_phieu` (PK), `ma_ct` (FK), `so_tien`, `ngay_nop`, `nguoi_nop`, `phuong_thuc`, `ma_tk_thu` (FK), `ghi_chu`.
-9. `NGUOI_DUNG`: `ma_tk` (PK), `ten_dang_nhap`, `mat_khau`, `ho_ten`, `vai_tro` ('ADMIN', 'BAN_QUAN_TRI', 'KE_TOAN', 'CU_DAN'), `ma_ho` (FK trỏ tới căn hộ của cư dân), `so_dien_thoai`, `trang_thai`.
+9. `NGUOI_DUNG`: `ma_tk` (PK), `ten_dang_nhap`, `mat_khau`, `ho_ten`, `vai_tro` ('ADMIN', 'BAN_QUAN_LY', 'KE_TOAN', 'CU_DAN'), `ma_ho` (FK trỏ tới căn hộ của cư dân), `so_dien_thoai`, `trang_thai`.
 
 ---
 
@@ -230,8 +230,8 @@ python server.py
 ### 3. Danh sách tài khoản đăng nhập mẫu sẵn có:
 | Tên đăng nhập | Mật khẩu | Họ và tên | Vai trò phân quyền | Ghi chú |
 | :--- | :--- | :--- | :--- | :--- |
-| `admin` | `admin123` | Quản trị viên Hệ thống | Quản trị viên (ADMIN) | Toàn quyền cấu hình |
-| `bqt_truongban` | `bqt123` | Trưởng Ban Quản Trị | Ban Quản Trị (BAN_QUAN_TRI) | Quản lý căn hộ, cư dân, xe |
+| `admin` | `admin123` | Quản lý viên Hệ thống | Quản lý viên (ADMIN) | Toàn quyền cấu hình |
+| `bql_truongban` | `bql123` | Trưởng Ban Quản Lý | Ban Quản Lý (BAN_QUAN_LY) | Quản lý căn hộ, cư dân, xe |
 | `ketoan_minh` | `ketoan123` | Kế toán Nguyễn Hồng Minh | Kế toán / Thu ngân (KE_TOAN) | Lập đợt thu, thu tiền, in biên lai |
 | `cudan_a1205` | `123456` | Nguyễn Văn An | Cư dân / Chủ hộ (CU_DAN) | **Chủ hộ A1205 (Xem nợ, đóng VietQR)** |
 | `cudan_b0402` | `123456` | Phạm Quỳnh Nga | Cư dân / Chủ hộ (CU_DAN) | **Chủ hộ B0402 (Xem nợ, đóng VietQR)** |
@@ -239,7 +239,7 @@ python server.py
 
 *Ghi chú tiện lợi:* Trên thanh tiêu đề Topbar của giao diện Web, có sẵn mục **"Vai trò thử nghiệm" (Role Switcher)** gồm 4 vai trò:
 1. `Kế toán / Thu ngân`
-2. `Ban quản trị (BQT)`
-3. `Quản trị viên (Admin)`
+2. `Ban quản lý (BQL)`
+3. `Quản lý viên (Admin)`
 4. `Cư dân / Chủ hộ (A1205)`  
 Giúp người dùng và thầy cô giáo kiểm thử ngay lập tức giao diện và tính năng của từng vai trò chỉ với 1 thao tác chọn.

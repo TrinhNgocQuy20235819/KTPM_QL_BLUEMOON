@@ -135,6 +135,8 @@ def _needs_schema_upgrade(conn) -> bool:
     tables = {row["name"]: (row["sql"] or "") for row in cur.fetchall()}
     if "NGUOI_DUNG" not in tables or "PHIEU_THU" not in tables:
         return False
+    if "BAN_QUAN_LY" not in tables.get("NGUOI_DUNG", ""):
+        return True
     if "CHO_DUYET" not in tables.get("NGUOI_DUNG", ""):
         return True
     if "THEO_XE_DAP_DIEN" not in tables.get("KHOAN_THU", ""):
@@ -168,7 +170,7 @@ def init_database():
         ten_dang_nhap TEXT NOT NULL UNIQUE,
         mat_khau TEXT NOT NULL,
         ho_ten TEXT NOT NULL,
-        vai_tro TEXT NOT NULL DEFAULT 'KE_TOAN' CHECK(vai_tro IN ('ADMIN', 'BAN_QUAN_TRI', 'KE_TOAN', 'CU_DAN')),
+        vai_tro TEXT NOT NULL DEFAULT 'KE_TOAN' CHECK(vai_tro IN ('ADMIN', 'BAN_QUAN_LY', 'KE_TOAN', 'CU_DAN')),
         ma_ho INTEGER DEFAULT NULL REFERENCES HO_KHAU(ma_ho) ON DELETE SET NULL,
         so_dien_thoai TEXT,
         trang_thai TEXT NOT NULL DEFAULT 'HOAT_DONG' CHECK(trang_thai IN ('CHO_DUYET', 'HOAT_DONG', 'KHOA')),
@@ -272,7 +274,7 @@ def init_database():
         UNIQUE(ma_giao_dich, ma_ct)
     );
 
-    -- 10. Bảng Yêu cầu & Kiến nghị của Cư dân gửi Ban Quản Trị (UC14)
+    -- 10. Bảng Yêu cầu & Kiến nghị của Cư dân gửi Ban Quản Lý (UC14)
     CREATE TABLE IF NOT EXISTS YEU_CAU_KIEN_NGHI (
         ma_yc INTEGER PRIMARY KEY AUTOINCREMENT,
         ma_ho INTEGER NOT NULL REFERENCES HO_KHAU(ma_ho) ON DELETE CASCADE,
@@ -520,9 +522,9 @@ def seed_sample_data(cursor):
     # 3. NẠP TÀI KHOẢN NGƯỜI DÙNG & CƯ DÂN (MẬT KHẨU ĐÃ BĂM CÓ MUỐI)
     # ================================================================
     users = [
-        ('admin', hash_password('admin123'), 'Quản trị viên Hệ thống', 'ADMIN', None, '0901000111', 'HOAT_DONG'),
-        ('bqt_truongban', hash_password('bqt123'), 'Ông Trần Quốc Tuấn (Trưởng BQT)', 'BAN_QUAN_TRI', None, '0902000222', 'HOAT_DONG'),
-        ('bqt_phoban', hash_password('bqt123'), 'Bà Lê Thu Hà (Phó BQT)', 'BAN_QUAN_TRI', None, '0902000229', 'HOAT_DONG'),
+        ('admin', hash_password('admin123'), 'Quản lý viên Hệ thống', 'ADMIN', None, '0901000111', 'HOAT_DONG'),
+        ('bql_truongban', hash_password('bql123'), 'Ông Trần Quốc Tuấn (Trưởng BQL)', 'BAN_QUAN_LY', None, '0902000222', 'HOAT_DONG'),
+        ('bql_phoban', hash_password('bql123'), 'Bà Lê Thu Hà (Phó BQL)', 'BAN_QUAN_LY', None, '0902000229', 'HOAT_DONG'),
         ('ketoan_minh', hash_password('ketoan123'), 'Kế toán Nguyễn Hồng Minh', 'KE_TOAN', None, '0903000333', 'HOAT_DONG'),
         ('ketoan_lan', hash_password('ketoan123'), 'Thu ngân Vũ Thị Lan', 'KE_TOAN', None, '0904000444', 'HOAT_DONG'),
         ('cudan_a1205', hash_password('123456'), 'Chủ hộ Nguyễn Văn An (A1205)', 'CU_DAN', 6, '0911222333', 'HOAT_DONG'),
@@ -797,27 +799,27 @@ def seed_sample_data(cursor):
     """, phieu_thu_rows)
 
     # ================================================================
-    # 9. NẠP DỮ LIỆU ĐỀ XUẤT & KIẾN NGHỊ CỦA CƯ DÂN TỚI BAN QUẢN TRỊ
+    # 9. NẠP DỮ LIỆU ĐỀ XUẤT & KIẾN NGHỊ CỦA CƯ DÂN TỚI BAN QUẢN LÝ
     # ================================================================
     proposals = [
         (6, 'SUA_CHUA', 'Đề nghị kiểm tra đèn chiếu sáng hành lang tầng 12 Tháp A',
          'Bóng đèn LED trước cửa căn hộ A1205 và A1206 bị nhấp nháy từ tối qua, nhờ kỹ thuật tòa nhà kiểm tra thay mới.',
          'Nguyễn Văn An', '0911222333', 'DA_XU_LY',
-         'Ban Quản Trị đã cử kỹ thuật điện lên thay mới bóng LED 18W lúc 10h00 sáng. Cảm ơn cư dân đã phản ánh!',
-         'Ông Trần Quốc Tuấn (Trưởng BQT)', '2026-11-02 08:30:00', '2026-11-02 10:45:00'),
+         'Ban Quản Lý đã cử kỹ thuật điện lên thay mới bóng LED 18W lúc 10h00 sáng. Cảm ơn cư dân đã phản ánh!',
+         'Ông Trần Quốc Tuấn (Trưởng BQL)', '2026-11-02 08:30:00', '2026-11-02 10:45:00'),
         (6, 'AN_NINH', 'Đăng ký thi công lắp đặt rèm cửa & tủ bếp căn A1205',
          'Gia đình tôi xin phép đăng ký cho thợ vào lắp tủ bếp từ 09h00 đến 16h00 ngày thứ Bảy cuối tuần này.',
          'Nguyễn Văn An', '0911222333', 'DA_DUYET',
-         'Ban Quản Trị phê duyệt đăng ký thi công. Đề nghị thợ xuất trình CCCD tại quầy bảo vệ sảnh A và giữ vệ sinh chung.',
-         'Ông Trần Quốc Tuấn (Trưởng BQT)', '2026-11-05 14:10:00', '2026-11-05 15:00:00'),
+         'Ban Quản Lý phê duyệt đăng ký thi công. Đề nghị thợ xuất trình CCCD tại quầy bảo vệ sảnh A và giữ vệ sinh chung.',
+         'Ông Trần Quốc Tuấn (Trưởng BQL)', '2026-11-05 14:10:00', '2026-11-05 15:00:00'),
         (19, 'THU_PHI', 'Thắc mắc về phí gửi xe ô tô tháng 11/2026',
          'Gia đình muốn hỏi thủ tục đăng ký chuyển từ vé tháng sang vé quý cho xe Camry 30E-555.66 có được giảm giá không?',
          'Phạm Quỳnh Nga', '0944555666', 'CHO_DUYET', None, None, '2026-11-07 09:20:00', None),
         (23, 'VE_SINH', 'Góp ý tăng cường cây xanh tại sảnh chờ tầng 1 Tháp B',
-         'Đề xuất BQT bổ sung thêm chậu cây cảnh và ghế chờ cho khách tại khu vực lễ tân Tháp B.',
+         'Đề xuất BQL bổ sung thêm chậu cây cảnh và ghế chờ cho khách tại khu vực lễ tân Tháp B.',
          'Đoàn Nguyên Đức', '0988777666', 'DANG_XU_LY',
-         'Ban Quản Trị đã tiếp nhận ý kiến và đang làm việc với đơn vị cây xanh cảnh quan để bố trí trong tuần tới.',
-         'Bà Lê Thu Hà (Phó BQT)', '2026-11-06 16:40:00', '2026-11-07 08:15:00'),
+         'Ban Quản Lý đã tiếp nhận ý kiến và đang làm việc với đơn vị cây xanh cảnh quan để bố trí trong tuần tới.',
+         'Bà Lê Thu Hà (Phó BQL)', '2026-11-06 16:40:00', '2026-11-07 08:15:00'),
         (15, 'TIEN_ICH', 'Đề nghị bảo dưỡng hệ thống thang máy VIP Tháp A',
          'Thang máy số 03 đi lên tầng 18 thỉnh thoảng có tiếng kêu nhẹ khi đóng cửa, đề nghị đội bảo trì kiểm tra định kỳ.',
          'Vương Đình Quang', '0917890601', 'CHO_DUYET', None, None, '2026-11-08 11:00:00', None),

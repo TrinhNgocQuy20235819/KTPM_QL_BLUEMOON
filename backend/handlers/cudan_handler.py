@@ -10,7 +10,7 @@ MÔ TẢ: Xử lý các API thuộc phân hệ Cổng Thông tin Cư dân (CU_DA
                đảm bảo tính bất biến Immutable của ma_giao_dich và Idempotent Retry).
        - Cập nhật số điện thoại liên hệ căn hộ (PUT/POST /api/resident/apartment).
        - Gửi yêu cầu khai báo thành viên / phương tiện qua luồng kiến nghị
-               chờ Ban Quản Trị phê duyệt.
+               chờ Ban Quản Lý phê duyệt.
 ====================================================================
 """
 
@@ -31,7 +31,7 @@ def _resolve_resident_ma_ho(handler, query_params=None, body=None) -> int:
     Lấy mã căn hộ (ma_ho) an toàn cho Cư dân:
     - Nếu người gọi là CU_DAN đã đăng nhập bằng Bearer Token, luôn ưu tiên lấy
       ma_ho từ phiên xác thực máy chủ để cư dân căn hộ này không thể xem/sửa căn hộ khác.
-    - Nếu là ADMIN / BAN_QUAN_TRI đang hỗ trợ xem Cổng Cư Dân, cho phép lấy từ query/body.
+    - Nếu là ADMIN / BAN_QUAN_LY đang hỗ trợ xem Cổng Cư Dân, cho phép lấy từ query/body.
     """
     user = get_current_user(handler, body)
     role = get_caller_role(handler, body)
@@ -63,11 +63,11 @@ def get_resident_portal(handler, query_params):
     thành viên, phương tiện và các kiến nghị của căn hộ.
     """
     role = get_caller_role(handler)
-    if role not in ("CU_DAN", "BAN_QUAN_TRI", "ADMIN"):
+    if role != "CU_DAN":
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Tài khoản của bạn không có quyền truy cập Cổng Cư Dân!"
+            "message": "Từ chối truy cập (403): Chỉ tài khoản Cư dân (CU_DAN) mới có quyền truy cập Cổng Cư Dân!"
         }, 403)
 
     # Nếu CU_DAN cố tình truyền ma_ho của căn hộ khác trên URL, chặn hoặc ép về ma_ho của phiên
@@ -125,7 +125,7 @@ def get_resident_portal(handler, query_params):
     """, (ma_ho,)).fetchall()
 
     proposals = conn.execute("""
-        SELECT yc.*, yc.ma_yc as ma_kn, yc.phan_hoi as phan_hoi_bqt, yc.ngay_xu_ly as ngay_duyet,
+        SELECT yc.*, yc.ma_yc as ma_kn, yc.phan_hoi as phan_hoi_bql, yc.ngay_xu_ly as ngay_duyet,
                hk.so_can_ho
         FROM YEU_CAU_KIEN_NGHI yc
         JOIN HO_KHAU hk ON yc.ma_ho = hk.ma_ho
@@ -167,11 +167,11 @@ def pay_online(handler, body):
     """
     user = get_current_user(handler, body)
     role = get_caller_role(handler, body)
-    if role not in ("CU_DAN", "BAN_QUAN_TRI", "ADMIN"):
+    if role != "CU_DAN":
         return send_json(handler, {
             "success": False,
             "error_code": "ERR_FORBIDDEN",
-            "message": "Từ chối truy cập (403): Vai trò của bạn không được phép gọi cổng thanh toán cư dân!"
+            "message": "Từ chối truy cập (403): Chỉ tài khoản Cư dân (CU_DAN) mới được phép thanh toán trực tuyến trên Cổng Cư Dân!"
         }, 403)
 
     if not isinstance(body, dict):
@@ -395,8 +395,8 @@ def update_apartment(handler, body):
     Cư dân cập nhật số điện thoại liên hệ của Chủ hộ căn hộ mình (UC13).
     """
     role = get_caller_role(handler, body)
-    if role not in ("CU_DAN", "BAN_QUAN_TRI", "ADMIN"):
-        return send_json(handler, {"success": False, "message": "Từ chối truy cập (403)!"}, 403)
+    if role != "CU_DAN":
+        return send_json(handler, {"success": False, "message": "Từ chối truy cập (403): Chỉ Cư dân mới được phép thực hiện thao tác này!"}, 403)
 
     if not isinstance(body, dict):
         return send_json(handler, {"success": False, "message": "Dữ liệu không hợp lệ!"}, 400)
@@ -436,13 +436,13 @@ def add_member(handler, body):
     """
     POST /api/resident/members
     Theo đặc tả SRS (Section 2.2 & UC13, UC14): Cư dân không tự ý ghi trực tiếp vào bảng NHAN_KHAU
-    mà gửi yêu cầu khai báo thành viên mới vào bảng YEU_CAU_KIEN_NGHI (trạng thái CHO_DUYET) để BQT duyệt.
-    (Nếu người gọi là BAN_QUAN_TRI thì được phép ghi trực tiếp).
+    mà gửi yêu cầu khai báo thành viên mới vào bảng YEU_CAU_KIEN_NGHI (trạng thái CHO_DUYET) để BQL duyệt.
+    (Nếu người gọi là BAN_QUAN_LY thì được phép ghi trực tiếp).
     """
     user = get_current_user(handler, body)
     role = get_caller_role(handler, body)
-    if role not in ("CU_DAN", "BAN_QUAN_TRI", "ADMIN"):
-        return send_json(handler, {"success": False, "message": "Từ chối truy cập (403)!"}, 403)
+    if role != "CU_DAN":
+        return send_json(handler, {"success": False, "message": "Từ chối truy cập (403): Chỉ Cư dân mới được phép thực hiện thao tác này!"}, 403)
 
     if not isinstance(body, dict):
         return send_json(handler, {"success": False, "message": "Dữ liệu không hợp lệ!"}, 400)
@@ -462,7 +462,7 @@ def add_member(handler, body):
     cur = conn.cursor()
     tieu_de = f"Yêu cầu khai báo nhân khẩu mới: {ho_ten} ({quan_he})"
     noi_dung = (
-        f"Đề nghị Ban Quản Trị phê duyệt bổ sung nhân khẩu vào căn hộ: "
+        f"Đề nghị Ban Quản Lý phê duyệt bổ sung nhân khẩu vào căn hộ: "
         f"Họ tên: {ho_ten} | Ngày sinh: {ngay_sinh} | Giới tính: {gioi_tinh} | "
         f"Quan hệ: {quan_he} | CCCD: {so_cccd or 'Chưa cấp'} | SĐT: {sdt or '---'}."
     )
@@ -479,7 +479,7 @@ def add_member(handler, body):
 
     send_json(handler, {
         "success": True,
-        "message": f"Đã gửi yêu cầu khai báo thành viên '{ho_ten}' tới Ban Quản Trị (Trạng thái: CHỜ DUYỆT)!",
+        "message": f"Đã gửi yêu cầu khai báo thành viên '{ho_ten}' tới Ban Quản Lý (Trạng thái: CHỜ DUYỆT)!",
         "data": {"ma_yc": ma_yc, "trang_thai": "CHO_DUYET"}
     }, 201)
 
@@ -488,12 +488,12 @@ def add_vehicle(handler, body):
     """
     POST /api/resident/vehicles
     Theo đặc tả SRS (Section 2.2 & UC13, UC14): Cư dân gửi yêu cầu đăng ký phương tiện mới
-    vào bảng YEU_CAU_KIEN_NGHI (trạng thái CHO_DUYET) để Ban Quản Trị kiểm tra và cấp thẻ xe.
+    vào bảng YEU_CAU_KIEN_NGHI (trạng thái CHO_DUYET) để Ban Quản Lý kiểm tra và cấp thẻ xe.
     """
     user = get_current_user(handler, body)
     role = get_caller_role(handler, body)
-    if role not in ("CU_DAN", "BAN_QUAN_TRI", "ADMIN"):
-        return send_json(handler, {"success": False, "message": "Từ chối truy cập (403)!"}, 403)
+    if role != "CU_DAN":
+        return send_json(handler, {"success": False, "message": "Từ chối truy cập (403): Chỉ Cư dân mới được phép thực hiện thao tác này!"}, 403)
 
     if not isinstance(body, dict):
         return send_json(handler, {"success": False, "message": "Dữ liệu không hợp lệ!"}, 400)
@@ -510,7 +510,7 @@ def add_vehicle(handler, body):
     cur = conn.cursor()
     tieu_de = f"Yêu cầu đăng ký thẻ gửi xe mới: {bien_so} ({loai_xe})"
     noi_dung = (
-        f"Đề nghị Ban Quản Trị phê duyệt đăng ký gửi phương tiện: "
+        f"Đề nghị Ban Quản Lý phê duyệt đăng ký gửi phương tiện: "
         f"Biển số: {bien_so} | Loại xe: {loai_xe} | Nhãn hiệu/Màu xe: {ten_xe or '---'}."
     )
     nguoi_gui = user.get("ho_ten") if user else "Chủ hộ"
@@ -526,6 +526,6 @@ def add_vehicle(handler, body):
 
     send_json(handler, {
         "success": True,
-        "message": f"Đã gửi yêu cầu đăng ký xe biển số '{bien_so}' tới Ban Quản Trị (Trạng thái: CHỜ DUYỆT)!",
+        "message": f"Đã gửi yêu cầu đăng ký xe biển số '{bien_so}' tới Ban Quản Lý (Trạng thái: CHỜ DUYỆT)!",
         "data": {"ma_yc": ma_yc, "trang_thai": "CHO_DUYET"}
     }, 201)

@@ -46,13 +46,13 @@ def handle_login(handler, body):
     if user_row["trang_thai"] == "CHO_DUYET":
         return send_json(handler, {
             "success": False,
-            "message": "Tài khoản của bạn đang ở trạng thái CHỜ DUYỆT (CHO_DUYET). Vui lòng chờ Ban Quản Trị hoặc Quản trị viên phê duyệt!"
+            "message": "Tài khoản của bạn đang ở trạng thái CHỜ DUYỆT (CHO_DUYET). Vui lòng chờ Ban Quản Lý hoặc Quản lý viên phê duyệt!"
         }, 403)
 
     if user_row["trang_thai"] == "KHOA":
         return send_json(handler, {
             "success": False,
-            "message": "Tài khoản này đã bị Quản trị viên khóa quyền truy cập!"
+            "message": "Tài khoản này đã bị Quản lý viên khóa quyền truy cập!"
         }, 403)
 
     user_dict = dict_from_row(user_row)
@@ -76,7 +76,7 @@ def handle_register(handler, body):
     POST /api/auth/register
     Đăng ký tài khoản dành cho Chủ hộ (UC01 - BR-16):
     1. Cư dân không được tự tạo mới căn hộ (so_can_ho phải tồn tại sẵn trong HO_KHAU).
-    2. Chỉ Chủ hộ đại diện (HO_KHAU.ma_chu_ho -> NHAN_KHAU) có số CCCD khớp với hồ sơ BQT
+    2. Chỉ Chủ hộ đại diện (HO_KHAU.ma_chu_ho -> NHAN_KHAU) có số CCCD khớp với hồ sơ BQL
        mới được phép đăng ký tài khoản cho căn hộ (Mỗi căn hộ tối đa 01 tài khoản Chủ hộ).
     3. Tài khoản mới được khởi tạo ở trạng thái 'CHO_DUYET' và mật khẩu được băm có muối.
     """
@@ -159,17 +159,17 @@ def handle_register(handler, body):
             conn.close()
             return send_json(handler, {
                 "success": False,
-                "message": f"Căn hộ {so_can_ho} chưa được Ban Quản Trị khai báo hồ sơ Chủ hộ. Vui lòng liên hệ BQT trước khi đăng ký tài khoản!"
+                "message": f"Căn hộ {so_can_ho} chưa được Ban Quản Lý khai báo hồ sơ Chủ hộ. Vui lòng liên hệ BQL trước khi đăng ký tài khoản!"
             }, 403)
 
-        # Kiểm tra CCCD của Chủ hộ (bắt buộc khớp với CCCD trong hồ sơ BQT)
+        # Kiểm tra CCCD của Chủ hộ (bắt buộc khớp với CCCD trong hồ sơ BQL)
         expected_cccd = (owner_row["so_cccd"] or "").strip()
         if expected_cccd:
             if not so_cccd or so_cccd != expected_cccd:
                 conn.close()
                 return send_json(handler, {
                     "success": False,
-                    "message": "Số CCCD không trùng khớp với hồ sơ Chủ hộ đã đăng ký tại Ban Quản Trị (BR-16)! Chỉ Chủ hộ chính thức mới được đăng ký tài khoản."
+                    "message": "Số CCCD không trùng khớp với hồ sơ Chủ hộ đã đăng ký tại Ban Quản Lý (BR-16)! Chỉ Chủ hộ chính thức mới được đăng ký tài khoản."
                 }, 403)
 
         # 5. Lưu tài khoản mới với mật khẩu băm có muối và trạng thái CHO_DUYET
@@ -201,7 +201,7 @@ def handle_register(handler, body):
 
         send_json(handler, {
             "success": True,
-            "message": f"Đăng ký thành công cho căn hộ {so_can_ho}! Tài khoản đang ở trạng thái CHỜ DUYỆT (CHO_DUYET). Vui lòng chờ Ban Quản Trị hoặc Admin phê duyệt để đăng nhập.",
+            "message": f"Đăng ký thành công cho căn hộ {so_can_ho}! Tài khoản đang ở trạng thái CHỜ DUYỆT (CHO_DUYET). Vui lòng chờ Ban Quản Lý hoặc Admin phê duyệt để đăng nhập.",
             "user": new_user
         }, 201)
 

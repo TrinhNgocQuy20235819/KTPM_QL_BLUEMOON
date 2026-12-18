@@ -16,7 +16,7 @@ CREATE TABLE NGUOI_DUNG (
     ten_dang_nhap VARCHAR(50) NOT NULL UNIQUE,
     mat_khau VARCHAR(255) NOT NULL,
     ho_ten VARCHAR(100) NOT NULL,
-    vai_tro ENUM('ADMIN', 'BAN_QUAN_TRI', 'KE_TOAN', 'CU_DAN') NOT NULL DEFAULT 'KE_TOAN',
+    vai_tro ENUM('ADMIN', 'BAN_QUAN_LY', 'KE_TOAN', 'CU_DAN') NOT NULL DEFAULT 'KE_TOAN',
     ma_ho INT NULL,
     so_dien_thoai VARCHAR(15),
     trang_thai ENUM('CHO_DUYET', 'HOAT_DONG', 'KHOA') NOT NULL DEFAULT 'HOAT_DONG',
@@ -143,7 +143,7 @@ CREATE TABLE PHIEU_THU (
     CONSTRAINT fk_phieu_tk FOREIGN KEY (ma_tk_thu) REFERENCES NGUOI_DUNG(ma_tk) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 10. Bảng Yêu cầu & Kiến nghị của Cư dân gửi Ban Quản Trị (UC14)
+-- 10. Bảng Yêu cầu & Kiến nghị của Cư dân gửi Ban Quản Lý (UC14)
 DROP TABLE IF EXISTS YEU_CAU_KIEN_NGHI;
 CREATE TABLE YEU_CAU_KIEN_NGHI (
     ma_yc INT AUTO_INCREMENT PRIMARY KEY,

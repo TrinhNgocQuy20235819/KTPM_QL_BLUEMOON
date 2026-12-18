@@ -41,7 +41,7 @@ d:/KTPM2026/
 
 ## 🎯 DANH SÁCH 12 USE-CASE ĐÃ XÂY DỰNG HOÀN CHỈNH
 
-1. **UC01 - Đăng nhập & Xác thực:** Phân quyền theo vai trò (RBAC: Admin, Ban Quản Trị, Kế toán). Có nút chuyển đổi vai trò nhanh trên Topbar.
+1. **UC01 - Đăng nhập & Xác thực:** Phân quyền theo vai trò (RBAC: Admin, Ban Quản Lý, Kế toán). Có nút chuyển đổi vai trò nhanh trên Topbar.
 2. **UC02 - Quản lý Căn hộ / Hộ khẩu:** Thêm, sửa, xóa, tìm kiếm căn hộ, diện tích sàn, số phòng, tình trạng căn hộ, gán chủ hộ.
 3. **UC03 - Quản lý Nhân khẩu:** Khai báo cư dân, số CCCD, ngày sinh, quan hệ với chủ hộ, số điện thoại.
 4. **UC04 - Quản lý Tạm trú, Tạm vắng:** Đăng ký tạm trú / tạm vắng, thời hạn lưu trú, lý do biến động.
@@ -49,7 +49,7 @@ d:/KTPM2026/
 6. **UC06 - Cấu hình Khoản thu & Đơn giá:** Quản lý danh mục phí bắt buộc, tự nguyện, thu hộ; đơn giá linh hoạt theo m2, theo xe, theo hộ.
 7. **UC07 - Lập đợt thu phí tháng tự động:** Tự động 100% tính toán phí cho toàn bộ căn hộ trong 1 giây (hỗ trợ Change Request **CR-003** tính theo số ngày ở thực tế nếu chuyển đến giữa tháng).
 8. **UC08 - Điện nước thu hộ:** Nhập số tiền hóa đơn điện, nước sinh hoạt thực tế của từng hộ.
-9. **UC09 - Thu phí & In biên lai laser:** Tra cứu công nợ căn hộ, nộp tiền từng khoản hoặc toàn bộ, sinh mã phiếu thu duy nhất, xuất mẫu biên lai in laser chuẩn Quốc hiệu tiêu ngữ và dấu mộc BQT.
+9. **UC09 - Thu phí & In biên lai laser:** Tra cứu công nợ căn hộ, nộp tiền từng khoản hoặc toàn bộ, sinh mã phiếu thu duy nhất, xuất mẫu biên lai in laser chuẩn Quốc hiệu tiêu ngữ và dấu mộc BQL.
 10. **UC10 - Thống kê & Báo cáo:** Dashboard KPI tài chính, biểu đồ doanh thu theo khoản thu, top nợ đọng, xuất báo cáo CSV và in báo cáo.
 11. **UC11 - Phân quyền cán bộ:** Quản lý tài khoản cán bộ, khóa/mở khóa tài khoản.
 12. **UC12 - Sao lưu & Phục hồi CSDL:** Tải bản sao lưu JSON, phục hồi CSDL khi có sự cố.
@@ -61,8 +61,8 @@ d:/KTPM2026/
 
 | Tên đăng nhập | Mật khẩu | Họ và tên | Vai trò | Ghi chú |
 | :--- | :--- | :--- | :--- | :--- |
-| `admin` | `admin123` | Quản trị viên Hệ thống | `ADMIN` | Quản trị IT & CSDL |
-| `bqt_truongban` | `bqt123` | Trưởng Ban Quản Trị | `BAN_QUAN_TRI` | Quản lý chung cư |
+| `admin` | `admin123` | Quản lý viên Hệ thống | `ADMIN` | Quản lý IT & CSDL |
+| `bql_truongban` | `bql123` | Trưởng Ban Quản Lý | `BAN_QUAN_LY` | Quản lý chung cư |
 | `ketoan_minh` | `ketoan123` | Kế toán Nguyễn Hồng Minh | `KE_TOAN` | Thu ngân, lập đợt thu |
 | `cudan_a1205` | `123456` | Nguyễn Văn An | `CU_DAN` | **Chủ hộ A1205 (Đóng VietQR)** |
 | `cudan_b0402` | `123456` | Phạm Quỳnh Nga | `CU_DAN` | **Chủ hộ B0402 (Đóng VietQR)** |
