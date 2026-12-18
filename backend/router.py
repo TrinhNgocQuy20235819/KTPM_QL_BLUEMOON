@@ -51,7 +51,9 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
         path = parsed_path.path.rstrip("/") or "/"
         query_params = urllib.parse.parse_qs(parsed_path.query)
 
-        if path == "/api/apartments":
+        if path == "/api/auth/me":
+            return auth_handler.handle_me(self)
+        elif path == "/api/apartments":
             return bql_handler.get_apartments(self)
         elif path == "/api/residents":
             return bql_handler.get_residents(self, query_params)
@@ -102,6 +104,8 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
             return auth_handler.handle_login(self, body)
         elif path == "/api/auth/register":
             return auth_handler.handle_register(self, body)
+        elif path == "/api/auth/logout":
+            return auth_handler.handle_logout(self)
         elif path == "/api/apartments":
             return bql_handler.create_apartment(self, body)
         elif path == "/api/residents":

@@ -12,7 +12,14 @@ MÔ TẢ: Xử lý nghiệp vụ Xác thực người dùng (UC01 - BR-01, BR-02
 """
 
 from backend.database import get_db, hash_password, verify_password
-from backend.helpers import dict_from_row, send_json, create_session_token
+from backend.helpers import (
+    dict_from_row,
+    send_json,
+    create_session_token,
+    get_current_user,
+    revoke_token,
+    _extract_bearer_token,
+)
 
 
 def handle_login(handler, body):
@@ -208,3 +215,26 @@ def handle_register(handler, body):
     except Exception as e:
         conn.close()
         send_json(handler, {"success": False, "message": f"Lỗi khi đăng ký tài khoản: {str(e)}"}, 500)
+
+
+def handle_me(handler):
+    """GET /api/auth/me - Kiểm tra và trả về thông tin phiên đăng nhập hiện tại."""
+    token = _extract_bearer_token(handler)
+    if not token:
+        return send_json(handler, {"success": False, "message": "Chưa đăng nhập hoặc thiếu mã phiên!"}, 401)
+    user = get_current_user(handler)
+    if not user or user.get("invalid"):
+        return send_json(handler, {"success": False, "message": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn!"}, 401)
+    user_dict = dict(user)
+    user_dict["role"] = user_dict.get("vai_tro")
+    user_dict["username"] = user_dict.get("ten_dang_nhap")
+    user_dict["fullname"] = user_dict.get("ho_ten")
+    send_json(handler, {"success": True, "user": user_dict})
+
+
+def handle_logout(handler):
+    """POST /api/auth/logout - Thu hồi phiên đăng nhập hiện tại trên máy chủ."""
+    token = _extract_bearer_token(handler)
+    if token:
+        revoke_token(token)
+    send_json(handler, {"success": True, "message": "Đã đăng xuất khỏi hệ thống."})

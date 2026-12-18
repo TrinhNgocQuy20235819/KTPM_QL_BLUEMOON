@@ -101,6 +101,13 @@ def revoke_user_sessions(ma_tk: int):
         REVOKED_TOKENS.add(t)
 
 
+def revoke_token(token: str):
+    """Thu hồi một phiên token cụ thể khi người dùng đăng xuất."""
+    if token:
+        ACTIVE_SESSIONS.pop(token, None)
+        REVOKED_TOKENS.add(token)
+
+
 def clear_all_sessions():
     """Thu hồi toàn bộ phiên đăng nhập hiện có (sử dụng khi phục hồi CSDL)."""
     global REQUIRE_ACTIVE_SESSION

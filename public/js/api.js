@@ -74,7 +74,9 @@ const API = {
         register: (data) => apiRequest('/api/auth/register', {
             method: 'POST',
             body: JSON.stringify(data)
-        })
+        }),
+        me: () => apiRequest('/api/auth/me'),
+        logout: () => apiRequest('/api/auth/logout', { method: 'POST' })
     },
 
     // UC02: Quản lý Hộ khẩu / Căn hộ (Chỉ BAN_QUAN_LY thêm/sửa/xóa)

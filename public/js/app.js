@@ -554,7 +554,12 @@ async function handleRegisterSubmit() {
 /**
  * Đăng xuất tài khoản
  */
-function handleLogout() {
+async function handleLogout() {
+    try {
+        if (localStorage.getItem('bmfm_token')) {
+            await API.auth.logout();
+        }
+    } catch (e) {}
     localStorage.removeItem('bmfm_user');
     localStorage.removeItem('bmfm_token');
     showToast('Đã đăng xuất khỏi hệ thống.', 'info');
