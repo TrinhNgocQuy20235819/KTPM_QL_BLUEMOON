@@ -32,8 +32,8 @@ if __name__ == "__main__":
     with http.server.ThreadingHTTPServer(("", PORT), BlueMoonRequestHandler) as httpd:
         httpd.daemon_threads = True
         print(f"\n[OK] Máy chủ Web đang chạy tại: http://localhost:{PORT}")
-        print(f"[OK] Mở trình duyệt web và truy cập địa chỉ trên để sử dụng.")
-        print(f"[OK] Nhấn phím Ctrl + C để dừng máy chủ.\n")
+        print("[OK] Mở trình duyệt web và truy cập địa chỉ trên để sử dụng.")
+        print("[OK] Nhấn phím Ctrl + C để dừng máy chủ.\n")
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
