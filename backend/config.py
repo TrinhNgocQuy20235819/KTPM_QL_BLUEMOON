@@ -13,7 +13,7 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-PORT = 8000
+PORT = int(os.environ.get("PORT", 8000))
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Cho phép ghi đè đường dẫn CSDL bằng biến môi trường BMFM_DB_FILE (dùng cho kiểm thử,
 # tránh làm hỏng database.db thật).

@@ -1,0 +1,2 @@
+# Dự án Blue Moon (BMFM) sử dụng 100% thư viện chuẩn của Python (stdlib),
+# không yêu cầu cài đặt gói bên thứ ba.
