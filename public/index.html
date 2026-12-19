@@ -15,6 +15,7 @@
 </head>
 <body>
     <div class="app-container">
+        <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleMobileSidebar(false)"></div>
         <!-- ============================================================ -->
         <!-- THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) -->
         <!-- ============================================================ -->
@@ -116,6 +117,7 @@
             <!-- THANH TIÊU ĐỀ TRÊN CÙNG (TOPBAR) -->
             <header class="topbar">
                 <div class="topbar-left">
+                    <button class="btn-icon mobile-menu-btn" id="btn-mobile-menu" title="Mở menu điều hướng" onclick="toggleMobileSidebar()">☰</button>
                     <h2 class="page-title" id="page-heading">Bảng Điều Khiển Tổng Quan</h2>
                 </div>
                 <div class="topbar-right">
@@ -217,7 +219,7 @@
                     </div>
 
                     <!-- Bảng đồ thị và danh sách nợ đọng -->
-                    <div style="display: grid; grid-template-columns: 2fr 1.2fr; gap: 24px; margin-bottom: 24px;">
+                    <div class="dashboard-charts-grid">
                         <div class="panel-card">
                             <div class="panel-header">
                                 <div class="panel-title">📊 Doanh Thu Theo Danh Mục Khoản Thu</div>
@@ -260,6 +262,17 @@
                                     <span class="search-icon">🔍</span>
                                     <input type="text" id="search-apartment" placeholder="Tìm theo số căn, chủ hộ...">
                                 </div>
+                                <select class="role-switcher-select" id="filter-apt-tower" title="Lọc theo tòa tháp">
+                                    <option value="ALL">Tất cả tháp</option>
+                                    <option value="A">Tháp A</option>
+                                    <option value="B">Tháp B</option>
+                                </select>
+                                <select class="role-switcher-select" id="filter-apt-status" title="Lọc theo trạng thái">
+                                    <option value="ALL">Mọi trạng thái</option>
+                                    <option value="DANG_O">Đang ở</option>
+                                    <option value="CHO_THUE">Cho thuê</option>
+                                    <option value="TRONG">Còn trống</option>
+                                </select>
                                 <button class="btn btn-primary" id="btn-add-apartment" data-roles="BAN_QUAN_LY">+ Thêm căn hộ mới</button>
                             </div>
                         </div>
@@ -327,6 +340,10 @@
                         <div class="panel-header">
                             <div class="panel-title">📝 Đăng Ký Biến Động Cư Trú (Tạm Trú / Tạm Vắng)</div>
                             <div class="panel-actions">
+                                <div class="search-input-wrap">
+                                    <span class="search-icon">🔍</span>
+                                    <input type="text" id="search-temporary" placeholder="Tìm tên cư dân, CCCD, căn hộ, lý do...">
+                                </div>
                                 <button class="btn btn-primary" id="btn-add-temporary" data-roles="BAN_QUAN_LY">+ Đăng ký tạm trú / tạm vắng</button>
                             </div>
                         </div>
@@ -453,6 +470,10 @@
                         <div class="panel-header">
                             <div class="panel-title">⚡ Nhập Tiền Điện, Nước Sinh Hoạt Thu Hộ</div>
                             <div class="panel-actions">
+                                <div class="search-input-wrap">
+                                    <span class="search-icon">🔍</span>
+                                    <input type="text" id="search-utility" placeholder="Tìm căn hộ, chủ hộ...">
+                                </div>
                                 <select class="role-switcher-select" id="select-utility-period">
                                     <!-- Nạp danh sách đợt thu từ JS -->
                                 </select>
@@ -470,6 +491,7 @@
                                         <th>Số Tiền Hóa Đơn</th>
                                         <th>Đã Đóng</th>
                                         <th>Trạng Thái</th>
+                                        <th>Thao Tác</th>
                                     </tr>
                                 </thead>
                                 <tbody id="utilities-tbody">
@@ -487,16 +509,17 @@
                         <div class="panel-header">
                             <div class="panel-title">🔍 Tra Cứu Công Nợ Căn Hộ & Thu Tiền</div>
                             <div class="panel-actions">
-                                <div class="search-input-wrap" style="min-width: 300px;">
+                                <div class="search-input-wrap" style="min-width: 260px;">
                                     <span class="search-icon">🏠</span>
-                                    <input type="text" id="collect-search-apt" placeholder="Nhập số căn hộ (Ví dụ: A1205, B0402)...">
+                                    <input type="text" id="collect-search-apt" list="collect-apt-datalist" placeholder="Nhập số căn hộ (VD: A1205, B0402)...">
+                                    <datalist id="collect-apt-datalist"></datalist>
                                 </div>
                                 <button class="btn btn-primary" id="btn-find-debt">Tra cứu nợ</button>
                             </div>
                         </div>
                         <div id="debt-result-container" style="padding: 24px; display: none;">
                             <!-- Thông tin chủ hộ tóm tắt -->
-                            <div style="background-color: var(--bg-subtle); padding: 16px; border-radius: var(--radius-md); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+                            <div style="background-color: var(--bg-subtle); padding: 16px; border-radius: var(--radius-md); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                                 <div>
                                     <h3 style="font-size: 16px; font-weight: 700;" id="debt-apt-number">Căn hộ: A1205</h3>
                                     <p style="color: var(--text-secondary); font-size: 13.5px;" id="debt-owner-info">Chủ hộ: Nguyễn Văn An - SĐT: 0911222333</p>
@@ -508,12 +531,17 @@
                             </div>
 
                             <!-- Bảng các khoản cần nộp -->
-                            <h4 style="margin-bottom: 12px; font-weight: 600;">Danh sách các khoản nợ cần thanh toán:</h4>
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                                <h4 style="font-weight: 600;">Danh sách các khoản nợ cần thanh toán:</h4>
+                                <button class="btn btn-success btn-sm" id="btn-collect-selected" style="display: none;" onclick="collectSelectedDebts()">
+                                    💰 Thu gộp <span id="selected-debt-count">0</span> khoản (<span id="selected-debt-total">0 đ</span>)
+                                </button>
+                            </div>
                             <div class="table-responsive">
                                 <table class="data-table">
                                     <thead>
                                         <tr>
-                                            <th>Chọn</th>
+                                            <th style="width: 44px; text-align: center;"><input type="checkbox" id="check-all-debts" title="Chọn tất cả"></th>
                                             <th>Đợt Thu</th>
                                             <th>Khoản Thu</th>
                                             <th>Phải Nộp</th>
@@ -534,6 +562,12 @@
                     <div class="panel-card">
                         <div class="panel-header">
                             <div class="panel-title">📄 Lịch Sử Phiếu Thu & Biên Lai Đã Thu Tiền</div>
+                            <div class="panel-actions">
+                                <div class="search-input-wrap">
+                                    <span class="search-icon">🔍</span>
+                                    <input type="text" id="search-receipts" placeholder="Tìm mã phiếu, căn hộ, người nộp...">
+                                </div>
+                            </div>
                         </div>
                         <div class="table-responsive">
                             <table class="data-table">
@@ -555,6 +589,7 @@
                                 </tbody>
                             </table>
                         </div>
+                        <div id="receipts-pagination" class="pagination-bar"></div>
                     </div>
                 </section>
 
@@ -597,6 +632,23 @@
                         <div class="panel-header">
                             <div class="panel-title">🛡️ Quản Lý Tài Khoản, Duyệt Chủ Hộ & Phân Quyền</div>
                             <div class="panel-actions">
+                                <div class="search-input-wrap">
+                                    <span class="search-icon">🔍</span>
+                                    <input type="text" id="search-user" placeholder="Tìm username, họ tên, căn hộ...">
+                                </div>
+                                <select class="role-switcher-select" id="filter-user-role">
+                                    <option value="ALL">Mọi vai trò</option>
+                                    <option value="ADMIN">ADMIN</option>
+                                    <option value="BAN_QUAN_LY">BAN_QUAN_LY</option>
+                                    <option value="KE_TOAN">KE_TOAN</option>
+                                    <option value="CU_DAN">CU_DAN</option>
+                                </select>
+                                <select class="role-switcher-select" id="filter-user-status">
+                                    <option value="ALL">Mọi trạng thái</option>
+                                    <option value="CHO_DUYET">⏳ Chờ duyệt</option>
+                                    <option value="HOAT_DONG">Hoạt động</option>
+                                    <option value="KHOA">Bị khóa</option>
+                                </select>
                                 <button class="btn btn-primary" id="btn-add-user" data-roles="ADMIN">+ Cấp tài khoản cán bộ mới</button>
                             </div>
                         </div>
@@ -627,7 +679,10 @@
                         <div class="panel-header">
                             <div class="panel-title">💾 An Toàn Dữ Liệu, Sao Lưu & Phục Hồi CSDL</div>
                         </div>
-                        <div style="padding: 28px; max-width: 680px;">
+                        <div style="padding: 28px; max-width: 780px;">
+                            <div id="backup-summary-box" style="background: var(--bg-subtle); padding: 14px 18px; border-radius: var(--radius-md); margin-bottom: 22px; font-size: 13px; color: var(--text-secondary);">
+                                📊 Đang kiểm tra tóm tắt 10 bảng dữ liệu hiện tại...
+                            </div>
                             <div style="margin-bottom: 24px;">
                                 <h4 style="font-weight: 600; margin-bottom: 8px;">1. Sao lưu dữ liệu dự phòng (Backup 10 Bảng)</h4>
                                 <p style="color: var(--text-secondary); font-size: 13.5px; margin-bottom: 12px;">
@@ -639,11 +694,12 @@
                             <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 24px 0;">
 
                             <div>
-                                <h4 style="font-weight: 600; margin-bottom: 8px;">2. Phục hồi dữ liệu từ bản sao lưu (Restore)</h4>
+                                <h4 style="font-weight: 600; margin-bottom: 8px;">2. Phục hồi dữ liệu từ bản sao lưu (Two-Phase Atomic Restore)</h4>
                                 <p style="color: var(--text-secondary); font-size: 13.5px; margin-bottom: 12px;">
-                                    Chọn tệp tin sao lưu JSON để khôi phục lại trạng thái CSDL.
+                                    Chọn tệp tin sao lưu JSON để xem trước thống kê và khôi phục lại trạng thái CSDL (tự động Rollback 100% nếu tệp lỗi).
                                 </p>
                                 <input type="file" id="file-restore" accept=".json" style="margin-bottom: 12px; display: block;">
+                                <div id="restore-preview-box" style="display: none; background: var(--primary-light); padding: 12px 16px; border-radius: var(--radius-md); margin-bottom: 14px; font-size: 13px; color: var(--primary);"></div>
                                 <button class="btn btn-danger" id="btn-exec-restore">⚠️ Khôi phục CSDL</button>
                             </div>
                         </div>
@@ -744,6 +800,14 @@
                         <div class="panel-header">
                             <div class="panel-title">📋 Danh Sách Các Khoản Phí & Hạn Nộp Của Căn Hộ</div>
                             <div class="panel-actions">
+                                <select class="role-switcher-select" id="filter-res-bills">
+                                    <option value="ALL">Tất cả hóa đơn</option>
+                                    <option value="UNPAID">Chưa thanh toán</option>
+                                    <option value="PAID">Đã thanh toán đủ</option>
+                                </select>
+                                <button class="btn btn-primary" id="btn-resident-pay-selected" style="display: none;">
+                                    📲 Đóng <span id="res-selected-count">0</span> khoản đã chọn
+                                </button>
                                 <button class="btn btn-success" id="btn-resident-pay-all">⚡ Đóng tiền toàn bộ bằng VietQR</button>
                             </div>
                         </div>
@@ -751,7 +815,7 @@
                             <table class="data-table">
                                 <thead>
                                     <tr>
-                                        <th>STT</th>
+                                        <th style="width: 44px; text-align: center;"><input type="checkbox" id="res-check-all-bills" title="Chọn tất cả khoản nợ"></th>
                                         <th>Khoản Thu</th>
                                         <th>Kỳ Thu</th>
                                         <th>Hạn Nộp Tiền</th>
@@ -885,11 +949,12 @@
     <div class="modal-backdrop" id="modal-apartment">
         <div class="modal-dialog">
             <div class="modal-header">
-                <h3 class="modal-title">Thêm Căn Hộ Mới</h3>
+                <h3 class="modal-title" id="modal-apartment-title">Thêm Căn Hộ Mới</h3>
                 <button class="modal-close" onclick="closeModal('modal-apartment')">&times;</button>
             </div>
             <div class="modal-body">
                 <form id="form-apartment">
+                    <input type="hidden" name="ma_ho" id="apt-ma-ho">
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label">Số căn hộ *</label>
@@ -931,11 +996,12 @@
     <div class="modal-backdrop" id="modal-resident">
         <div class="modal-dialog">
             <div class="modal-header">
-                <h3 class="modal-title">Khai Báo Cư Dân / Nhân Khẩu Mới</h3>
+                <h3 class="modal-title" id="modal-resident-title">Khai Báo Cư Dân / Nhân Khẩu Mới</h3>
                 <button class="modal-close" onclick="closeModal('modal-resident')">&times;</button>
             </div>
             <div class="modal-body">
                 <form id="form-resident">
+                    <input type="hidden" name="ma_nk" id="res-ma-nk">
                     <div class="form-group">
                         <label class="form-label">Căn hộ cư trú *</label>
                         <select class="form-control" name="ma_ho" id="resident-select-apt" required>
@@ -996,11 +1062,12 @@
     <div class="modal-backdrop" id="modal-vehicle">
         <div class="modal-dialog">
             <div class="modal-header">
-                <h3 class="modal-title">Đăng Ký Phương Tiện Gửi Xe</h3>
+                <h3 class="modal-title" id="modal-vehicle-title">Đăng Ký Phương Tiện Gửi Xe</h3>
                 <button class="modal-close" onclick="closeModal('modal-vehicle')">&times;</button>
             </div>
             <div class="modal-body">
                 <form id="form-vehicle">
+                    <input type="hidden" name="ma_pt" id="veh-ma-pt">
                     <div class="form-group">
                         <label class="form-label">Căn hộ gửi xe *</label>
                         <select class="form-control" name="ma_ho" id="vehicle-select-apt" required>
@@ -1138,6 +1205,18 @@
                 <button class="modal-close" onclick="closeModal('modal-period-details')">&times;</button>
             </div>
             <div class="modal-body">
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+                    <div class="search-input-wrap" style="flex: 1; min-width: 200px;">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="search-period-detail" placeholder="Tìm căn hộ, chủ hộ, khoản thu...">
+                    </div>
+                    <select class="role-switcher-select" id="filter-period-detail-status">
+                        <option value="ALL">Tất cả trạng thái</option>
+                        <option value="CHUA_NOP">Chưa nộp</option>
+                        <option value="NOP_THIEU">Nộp thiếu</option>
+                        <option value="DA_NOP_DU">Đã nộp đủ</option>
+                    </select>
+                </div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -1344,11 +1423,12 @@
     <div class="modal-backdrop" id="modal-temporary-add">
         <div class="modal-dialog">
             <div class="modal-header">
-                <h3 class="modal-title">Đăng Ký Tạm Trú / Tạm Vắng</h3>
+                <h3 class="modal-title" id="modal-temp-title">Đăng Ký Tạm Trú / Tạm Vắng</h3>
                 <button class="modal-close" onclick="closeModal('modal-temporary-add')">&times;</button>
             </div>
             <div class="modal-body">
                 <form id="form-temporary-add">
+                    <input type="hidden" name="ma_ttv" id="tmp-ma-ttv">
                     <div class="form-group">
                         <label class="form-label">Chọn nhân khẩu cư dân *</label>
                         <select class="form-control" name="ma_nk" id="temp-select-resident" required>
@@ -1466,11 +1546,19 @@
                 </div>
 
                 <!-- Chi tiết tài khoản nhận tiền -->
-                <div style="background-color: var(--bg-subtle); padding: 14px 18px; border-radius: var(--radius-md); text-align: left; font-size: 13.5px; line-height: 1.6;">
+                <div style="background-color: var(--bg-subtle); padding: 14px 18px; border-radius: var(--radius-md); text-align: left; font-size: 13.5px; line-height: 1.8;">
                     <div><strong>Ngân hàng:</strong> MBBank (Ngân hàng Quân Đội)</div>
-                    <div><strong>Số tài khoản:</strong> <code style="font-weight: bold; font-size: 15px; color: var(--primary);">0987654321</code></div>
+                    <div>
+                        <strong>Số tài khoản:</strong>
+                        <code id="online-pay-acc" style="font-weight: bold; font-size: 15px; color: var(--primary);">0987654321</code>
+                        <button type="button" class="btn-copy-inline" onclick="copyTextToClipboard('0987654321', 'Số tài khoản')">📋 Copy</button>
+                    </div>
                     <div><strong>Chủ tài khoản:</strong> BQL CHUNG CU BLUE MOON</div>
-                    <div><strong>Nội dung CK:</strong> <code id="online-pay-memo" style="font-weight: bold; color: var(--danger);">BMFM A1205</code></div>
+                    <div>
+                        <strong>Nội dung CK:</strong>
+                        <code id="online-pay-memo" style="font-weight: bold; color: var(--danger);">BMFM A1205</code>
+                        <button type="button" class="btn-copy-inline" onclick="copyTextToClipboard(document.getElementById('online-pay-memo').textContent, 'Nội dung CK')">📋 Copy</button>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -1538,7 +1626,7 @@
                             <span class="q-icon">👑</span>
                             <div class="q-info">
                                 <span class="q-name">Admin</span>
-                                <span class="q-role">Toàn quyền hệ thống</span>
+                                <span class="q-role">Tài khoản, CSDL, duyệt YC</span>
                             </div>
                         </button>
                         <button class="quick-btn bql" type="button" onclick="quickLogin('bql_truongban', 'bql123')">
@@ -1940,6 +2028,23 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeModal('modal-invoice-preview')">Đóng</button>
                 <button class="btn btn-primary" onclick="window.print()">🖨️ In Hóa Đơn (Laser)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 18: HỘP THOẠI XÁC NHẬN DÙNG CHUNG (CUSTOM CONFIRM) -->
+    <div class="modal-backdrop" id="modal-confirm">
+        <div class="modal-dialog" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirm-modal-title">Xác Nhận Thao Tác</h3>
+                <button class="modal-close" id="confirm-modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-modal-message" style="font-size: 14.5px; color: var(--text-primary); line-height: 1.6;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="confirm-modal-cancel">Hủy bỏ</button>
+                <button class="btn btn-danger" id="confirm-modal-ok">Xác nhận</button>
             </div>
         </div>
     </div>

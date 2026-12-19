@@ -205,6 +205,28 @@ def create_period(handler, body):
         send_json(handler, {"success": False, "message": f"Lỗi khi lập đợt thu, đã hoàn tác: {str(e)}"}, 500)
 
 
+def toggle_period_lock(handler, ma_dot):
+    """PUT /api/periods/{id}/toggle-lock - Kế toán khóa sổ ('DA_KHOA') hoặc mở lại ('DANG_MO') đợt thu phí."""
+    if not _deny_unless(handler, ROLES_THU_TIEN):
+        return
+    conn = get_db()
+    period = conn.execute("SELECT ma_dot, ten_dot, trang_thai FROM DOT_THU WHERE ma_dot = ?", (ma_dot,)).fetchone()
+    if not period:
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Không tìm thấy đợt thu phí!"}, 404)
+
+    new_status = "DA_KHOA" if period["trang_thai"] == "DANG_MO" else "DANG_MO"
+    conn.execute("UPDATE DOT_THU SET trang_thai = ? WHERE ma_dot = ?", (new_status, ma_dot))
+    conn.commit()
+    conn.close()
+    label = "khóa sổ" if new_status == "DA_KHOA" else "mở lại"
+    send_json(handler, {
+        "success": True,
+        "message": f"Đã {label} đợt thu '{period['ten_dot']}' ({new_status})!",
+        "data": {"ma_dot": int(ma_dot), "trang_thai": new_status}
+    })
+
+
 def get_period_details(handler, ma_dot):
     """GET /api/periods/{id}/details - Xem bảng kê chi tiết công nợ trong 1 đợt thu."""
     if not _deny_unless(handler, ROLES_BAO_CAO):

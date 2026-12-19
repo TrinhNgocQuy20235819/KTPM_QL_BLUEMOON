@@ -167,7 +167,10 @@ const API = {
             method: 'POST',
             body: JSON.stringify(data)
         }),
-        getDetails: (maDot) => apiRequest(`/api/periods/${maDot}/details`)
+        getDetails: (maDot) => apiRequest(`/api/periods/${maDot}/details`),
+        toggleLock: (maDot) => apiRequest(`/api/periods/${maDot}/toggle-lock`, {
+            method: 'PUT'
+        })
     },
 
     // UC08: Nhập hóa đơn Điện, Nước thu hộ (BR-09)
@@ -202,6 +205,9 @@ const API = {
         }),
         approve: (id) => apiRequest(`/api/users/${id}/approve`, {
             method: 'PUT'
+        }),
+        reject: (id) => apiRequest(`/api/users/${id}/reject`, {
+            method: 'DELETE'
         }),
         toggleStatus: (id) => apiRequest(`/api/users/${id}/toggle`, {
             method: 'PUT'

@@ -184,6 +184,45 @@ def approve_user(handler, ma_tk):
     })
 
 
+def reject_user(handler, ma_tk):
+    """
+    DELETE /api/users/{id}/reject
+    Từ chối và xóa yêu cầu đăng ký tài khoản Chủ hộ đang ở trạng thái 'CHO_DUYET'.
+    """
+    role = get_caller_role(handler)
+    if role not in ("BAN_QUAN_LY", "ADMIN"):
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_FORBIDDEN",
+            "message": "Từ chối truy cập (403): Chỉ Ban Quản Lý hoặc Quản lý viên mới có quyền từ chối tài khoản chờ duyệt!"
+        }, 403)
+
+    conn = get_db()
+    user = conn.execute(
+        "SELECT ma_tk, ten_dang_nhap, ho_ten, trang_thai FROM NGUOI_DUNG WHERE ma_tk = ?",
+        (ma_tk,)
+    ).fetchone()
+    if not user:
+        conn.close()
+        return send_json(handler, {"success": False, "message": "Không tìm thấy tài khoản người dùng!"}, 404)
+
+    if user["trang_thai"] != "CHO_DUYET":
+        conn.close()
+        return send_json(handler, {
+            "success": False,
+            "error_code": "ERR_INVALID_STATE",
+            "message": f"Chỉ có thể từ chối xóa tài khoản đang ở trạng thái 'CHO_DUYET'!"
+        }, 409)
+
+    conn.execute("DELETE FROM NGUOI_DUNG WHERE ma_tk = ?", (ma_tk,))
+    conn.commit()
+    conn.close()
+    send_json(handler, {
+        "success": True,
+        "message": f"Đã từ chối và gỡ bỏ yêu cầu đăng ký tài khoản '{user['ten_dang_nhap']}'!"
+    })
+
+
 def toggle_user(handler, ma_tk):
     """
     PUT /api/users/{id}/toggle

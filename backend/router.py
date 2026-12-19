@@ -163,6 +163,10 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
         if path.startswith("/api/users/") and path.endswith("/approve") and len(parts) >= 4 and parts[3].isdigit():
             return admin_handler.approve_user(self, int(parts[3]))
 
+        # PUT /api/periods/{id}/toggle-lock (Kế toán khóa sổ / mở lại đợt thu)
+        if path.startswith("/api/periods/") and path.endswith("/toggle-lock") and len(parts) >= 4 and parts[3].isdigit():
+            return ketoan_handler.toggle_period_lock(self, int(parts[3]))
+
         # PUT /api/apartments/{id}
         if len(parts) == 4 and parts[1] == "api" and parts[2] == "apartments" and parts[3].isdigit():
             return bql_handler.update_apartment(self, int(parts[3]), body)
@@ -204,6 +208,10 @@ class BlueMoonRequestHandler(SimpleHTTPRequestHandler):
         parsed_path = urllib.parse.urlparse(self.path)
         path = parsed_path.path.rstrip("/")
         parts = path.split("/")
+
+        # DELETE /api/users/{id}/reject (Từ chối tài khoản Chủ hộ đang CHO_DUYET)
+        if path.startswith("/api/users/") and path.endswith("/reject") and len(parts) >= 4 and parts[3].isdigit():
+            return admin_handler.reject_user(self, int(parts[3]))
 
         if len(parts) == 4 and parts[1] == "api" and parts[3].isdigit():
             resource = parts[2]
